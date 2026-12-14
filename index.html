@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: file: blob:; media-src file:; style-src 'self' 'unsafe-inline'; object-src 'none'">
+  <title>Luma</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="strings.js" defer></script>
+  <script src="images.js" defer></script>
+  <script src="sounds.js" defer></script>
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <div id="art"></div>
+  <header>
+    <strong><svg viewBox="0 0 36 32" fill="currentColor"><path d="M0 29 14 3h8L8 29zm13 0L26 5l4 8-5 9h10l-4 7Z"/></svg>LUMA</strong>
+    <nav>
+      <button id="all" class="active" data-text="library"></button>
+      <button id="favorites" data-text="favorites"></button>
+    </nav>
+    <label><i data-icon="search"></i><input id="search" type="search" data-label="search"></label>
+    <button id="add"><i data-icon="plus"></i><span data-text="add"></span></button>
+    <button id="settings" data-label="settings"><i data-icon="settings"></i></button>
+  </header>
+  <main>
+    <section id="hero">
+      <div id="status"></div>
+      <img id="logo" hidden alt="">
+      <h1></h1>
+      <div id="actions">
+        <button id="play"><i data-icon="play"></i><span data-text="play"></span></button>
+        <button id="heart" data-label="favorite"><i data-icon="heart"></i></button>
+        <button id="more" data-label="more" popovertarget="menu"><i data-icon="more"></i></button>
+        <div id="playtime"><i data-icon="clock"></i><div><small data-text="playtime"></small><b id="duration"></b></div></div>
+        <div id="menu" popover>
+          <div id="menuHome">
+            <button id="collection"><i data-icon="library"></i><span data-text="collection"></span></button>
+            <button data-page="artwork"><i data-icon="picture"></i><span data-text="artwork"></span><i data-icon="right"></i></button>
+            <button data-page="manage"><i data-icon="settings"></i><span data-text="manage"></span><i data-icon="right"></i></button>
+            <button id="uninstall"><i data-icon="trash"></i><span data-text="uninstall"></span></button>
+          </div>
+          <button id="menuBack" hidden><i data-icon="left"></i><span></span></button>
+          <div id="artwork" hidden>
+            <button id="findArt" data-text="findArt"></button>
+            <button id="cover" data-text="cover"></button>
+            <button id="background" data-text="background"></button>
+            <button id="syncArt" role="switch" aria-checked="false"><span data-text="syncArt"></span></button>
+            <button id="setLogo" data-text="setLogo"></button>
+            <button id="video" data-text="video"></button>
+            <button id="clearVideo" data-text="clearVideo"></button>
+          </div>
+          <div id="manage" hidden>
+            <button id="rename" data-text="rename"></button>
+            <button id="launchSettings" data-text="launchSettings"></button>
+            <button id="hide"></button>
+            <button id="remove" data-text="remove"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="row">
+      <h2></h2><span id="count"></span>
+      <select id="filter" data-label="filter"></select>
+      <button id="viewMode" aria-controls="rail" aria-pressed="false" aria-keyshortcuts="ArrowDown"><i data-icon="grid"></i><span data-text="viewAll"></span><kbd>↓</kbd></button>
+      <button id="prev" data-label="prev"><i data-icon="left"></i></button>
+      <button id="next" data-label="next"><i data-icon="right"></i></button>
+    </div>
+    <div id="rail"></div>
+    <p id="gridEmpty" hidden></p>
+  </footer>
+  <dialog id="launcherDialog" aria-labelledby="launchHeading">
+    <div class="settings-heading"><h2 id="launchHeading" data-text="launchSettings"></h2>
+      <button class="dismiss" data-label="close"><i data-icon="cross"></i></button>
+    </div>
+    <h3 id="launchGame"></h3>
+    <section>
+      <b data-text="openOnPlay"></b>
+      <p id="launchPath"></p>
+      <div>
+        <button id="launcher" data-text="chooseLauncher"></button>
+        <button id="direct" data-text="directLaunch"></button>
+        <button id="autoLaunch" data-text="autoLaunch"></button>
+      </div>
+    </section>
+    <section>
+      <b data-text="trackProcess"></b>
+      <p id="processPath"></p>
+      <div>
+        <button id="watch" data-text="watch"></button>
+        <button id="resetWatch" data-text="resetWatch"></button>
+      </div>
+    </section>
+    <p id="launchHelp" data-text="launcherHelp" role="status"></p>
+    <div class="autosave"><i data-icon="check"></i><span data-text="autosave"></span></div>
+  </dialog>
+  <dialog id="editor">
+    <form method="dialog">
+      <h2></h2><input id="title" maxlength="64"><div id="groups" hidden></div>
+      <button value="cancel" formnovalidate data-text="cancel"></button><button value="save" data-text="save"></button>
+    </form>
+  </dialog>
+  <dialog id="preferences" aria-labelledby="settingsTitle">
+    <div class="settings-shell">
+      <aside>
+        <h2 id="settingsTitle" data-text="settings"></h2>
+        <button data-panel="general" aria-pressed="true"><i data-icon="settings"></i><span data-text="general"></span></button>
+        <button data-panel="display"><i data-icon="display"></i><span data-text="display"></span></button>
+        <button data-panel="audio"><i data-icon="speaker"></i><span data-text="audio"></span></button>
+        <button data-panel="library"><i data-icon="library"></i><span data-text="library"></span></button>
+        <button data-panel="controls"><i data-icon="pad"></i><span data-text="controls"></span></button>
+      </aside>
+      <div class="settings-body">
+        <div class="settings-heading"><h2 id="panelTitle" data-text="general"></h2><button id="close" data-label="close">×</button></div>
+        <section id="general">
+          <label><span><b data-text="language"></b><small data-text="languageHint"></small></span>
+            <select id="language"><option value="vi" lang="vi">Tiếng Việt</option><option value="en" lang="en">English</option></select>
+          </label>
+          <label><span><b data-text="startup"></b><small data-text="startupHint"></small></span><input type="checkbox" role="switch" id="startup"></label>
+        </section>
+        <section id="audio" hidden>
+          <label><span><b data-text="sound"></b><small data-text="soundHint"></small></span><input type="checkbox" role="switch" id="sound"></label>
+          <label class="volume-row"><b data-text="volume"></b><input id="volume" type="range" min="0" max="100"><output for="volume"></output></label>
+          <label><b data-text="navSounds"></b><input type="checkbox" role="switch" id="navSounds"></label>
+          <label><b data-text="actionSounds"></b><input type="checkbox" role="switch" id="actionSounds"></label>
+          <label><b data-text="noticeSounds"></b><input type="checkbox" role="switch" id="noticeSounds"></label>
+          <button id="previewSound"><i data-icon="speaker"></i><span data-text="previewSound"></span></button>
+        </section>
+        <section id="display" hidden>
+          <label><span><b data-text="logos"></b><small data-text="logosHint"></small></span><input type="checkbox" role="switch" id="logos"></label>
+          <label><span><b data-text="motion"></b><small data-text="motionHint"></small></span><input type="checkbox" role="switch" id="motion"></label>
+          <label><span><b data-text="fullscreen"></b><small data-text="fullscreenHint"></small></span><input type="checkbox" role="switch" id="fullscreen"></label>
+        </section>
+        <section id="library" hidden>
+          <label><span><b data-text="auto"></b><small data-text="autoHint"></small></span><input type="checkbox" role="switch" id="auto"></label>
+          <label><span><b data-text="liveDiscovery"></b><small data-text="liveDiscoveryHint"></small></span><input type="checkbox" role="switch" id="liveDiscovery"></label>
+          <div class="scan-actions">
+            <button id="quick"><i data-icon="search"></i><span><b data-text="quick"></b><small data-text="quickHint"></small></span></button>
+            <button id="deep"><i data-icon="grid"></i><span><b data-text="deep"></b><small data-text="deepHint"></small></span></button>
+            <button id="folder"><i data-icon="plus"></i><span><b data-text="folder"></b><small data-text="folderHint"></small></span></button>
+          </div>
+        </section>
+        <section id="controls" hidden>
+          <table>
+            <thead><tr><th data-text="action"></th><th data-text="keyboard"></th><th data-text="controller"></th></tr></thead>
+            <tbody>
+              <tr><td data-text="choose"></td><td>← &nbsp; →</td><td>← &nbsp; →</td></tr>
+              <tr><td data-text="gridView"></td><td>↓</td><td>↓ &nbsp; X / □</td></tr>
+              <tr><td data-text="play"></td><td>Enter</td><td>A / ×</td></tr>
+              <tr><td data-text="favorite"></td><td>—</td><td>Y / △</td></tr>
+              <tr><td data-text="back"></td><td>Esc</td><td>B / ○</td></tr>
+              <tr><td data-text="fullscreen"></td><td>F11</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <div class="autosave"><i data-icon="check"></i><span data-text="autosave"></span></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="welcome" aria-labelledby="welcomeTitle">
+    <form method="dialog">
+      <div class="setup-heading"><strong>LUMA</strong><span id="setupStep">1 / 2</span></div>
+      <section id="setupDisplay">
+        <h2 id="welcomeTitle" data-text="setupTitle"></h2>
+        <label><span data-text="language"></span>
+          <select id="setupLanguage" autofocus><option value="vi">Tiếng Việt</option><option value="en">English</option></select>
+        </label>
+        <div class="setup-modes">
+          <label><input type="radio" name="mode" value="light"><b data-text="lightMode"></b><small data-text="lightHint"></small></label>
+          <label><input type="radio" name="mode" value="standard"><b data-text="standardMode"></b><small data-text="standardHint"></small></label>
+        </div>
+        <label><span data-text="sound"></span><input type="checkbox" role="switch" name="sound"></label>
+        <label><span data-text="logos"></span><input type="checkbox" role="switch" name="logos"></label>
+        <div class="scan-buttons">
+          <button type="button" id="setupNext" data-text="setupNext"></button>
+        </div>
+      </section>
+      <section id="setupLibrary" hidden>
+        <h2 id="setupScanTitle" data-text="welcomeTitle"></h2>
+        <p data-text="welcomeHint"></p>
+        <label><span data-text="auto"></span><input type="checkbox" role="switch" name="auto"></label>
+        <label><span data-text="liveDiscovery"></span><input type="checkbox" role="switch" name="liveDiscovery"></label>
+        <div class="scan-buttons">
+          <button type="button" id="setupBack" data-text="back"></button>
+          <button value="later" data-text="later"></button>
+          <button value="options" data-text="scanOptions"></button>
+          <button value="quick" data-text="quick"></button>
+        </div>
+      </section>
+    </form>
+  </dialog>
+  <dialog id="scanner" aria-labelledby="scanTitle">
+    <div class="settings-heading"><h2 id="scanTitle"></h2>
+      <button class="dismiss" data-label="close"><i data-icon="cross"></i></button>
+    </div>
+    <div id="scanMessage" role="status"></div>
+    <progress id="scanBusy"></progress>
+    <small id="scanPath"></small>
+    <label id="pickAll"><input type="checkbox"><span data-text="pickAll"></span></label>
+    <div id="matches"></div>
+    <label id="rememberRoot"><input type="checkbox"><span data-text="rememberRoot"></span></label>
+    <div class="scan-buttons">
+      <button id="cancelScan" data-text="cancel"></button>
+      <button id="acceptScan"></button>
+    </div>
+  </dialog>
+  <input type="file" id="imageFile" accept=".jpg,.jpeg,.jfif,.png,.apng,.webp,.gif,.avif,.bmp,.ico,.svg" hidden>
+  <dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmDetail">
+    <form method="dialog">
+      <div id="confirmCover">
+        <button value="cancel" class="dismiss" data-label="close"><i data-icon="cross"></i></button>
+        <span id="confirmBadge"><i data-icon="trash"></i></span>
+      </div>
+      <div class="confirm-body">
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmDetail"></p>
+        <div class="confirm-buttons">
+          <button value="cancel" data-text="cancel" autofocus></button>
+          <button id="proceed" value="confirm"></button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" hidden>
+    <i data-icon="info"></i>
+    <span role="status" aria-live="polite"></span>
+    <button class="dismiss" data-label="close"><i data-icon="cross"></i></button>
+  </div>
+</body>
+</html>

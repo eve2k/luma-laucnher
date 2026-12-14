@@ -1,0 +1,36 @@
+{
+  "name": "luma-library",
+  "productName": "Luma",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Luma game library for Windows",
+  "author": "eve2k",
+  "repository": "https://github.com/eve2k/luma-laucnher.git",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "electron smoke.cjs",
+    "build": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "io.github.eve2k.luma",
+    "files": ["*.js", "*.cjs", "!smoke.cjs", "index.html", "style.css", "*.png", "*.jpg", "sounds/**/*", "build/icon.ico"],
+    "win": { "icon": "build/icon.ico", "target": "nsis" },
+    "nsis": {
+      "artifactName": "Luma-Setup-${version}-x64.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    }
+  },
+  "devDependencies": {
+    "electron-builder": "26.18.0",
+    "electron": "^45.7.0"
+  }
+}

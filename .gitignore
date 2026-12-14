@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.env*
+*.pfx
+*.p12
+*.pem
+games.json
+settings.json
+discord-win32-*.json
