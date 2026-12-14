@@ -60,23 +60,7 @@ app.once('browser-window-created',(_,win)=>{
       assert.equal(result.welcome,false)
       assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'settings.json'))).sound,false)
       console.log('First launch, settings, Classic playback and mute passed')
-      const executables = ['ZenlessZoneZero.exe','GenshinImpact.exe','AzurPromiliaJP.exe']
-      for (const exe of executables) {
-        dialog.showOpenDialog = async ()=>({filePaths:[path.join(profile,exe)]})
-        await page.executeJavaScript('api.add()')
-      }
-      const images = await page.executeJavaScript(`(async()=>{
-        const entries = await api.list()
-        const urls = entries.flatMap(g=>[g.cover,g.logo]).filter(Boolean)
-        for (const url of urls) {
-          const image = new Image()
-          image.src = url
-          await image.decode()
-        }
-        return urls.length
-      })()`)
-      assert.equal(images,5)
-      console.log('Bundled covers and logos loaded')
+      await require('./artwork.cjs')(page,profile,root)
       const fetch = global.fetch
       global.fetch = async ()=>({ok:true,json:async()=>({
         tag_name:'v99.1.10',assets:[{name:'Luma-Setup-99.1.10-x64.exe',state:'uploaded'}]

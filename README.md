@@ -10,7 +10,13 @@ By default, uninstalling keeps your library. Select **Also delete my Luma data**
 
 On first launch, choose the interface language and visual mode, then select a scan method or add games manually. **Settings → Audio** lets you preview Classic and enable navigation, action and notification sounds separately. Master volume is fixed at 15%.
 
-Game detection uses launcher manifests, local engine files and a cached copy of Discord's detectable applications list. Scanning works without Discord. Luma looks up missing images by game ID or title using HoYoPlay and Steam, with Discord artwork as a fallback. Custom artwork takes priority.
+Game detection uses launcher manifests, local engine files and a cached copy of Discord's detectable applications list. Scanning works without Discord.
+
+### Game artwork
+
+Luma ships without game artwork. Your own images take priority. For games in your library, Luma checks the game folder and its `artwork/` subfolder for `cover`, `hero` or `background`, and `logo` images. It also checks local launcher caches. Missing artwork can be retrieved by game ID or title from HoYoPlay, Yostar and Steam, with Discord or the executable icon as fallbacks. If no image is available, Luma draws a colored background.
+
+Images are cached per Windows user under `%APPDATA%\Luma\art`. Optional: set `STEAMGRIDDB_API_KEY` in your Windows user environment and restart Luma to enable an additional title lookup when other sources have no artwork.
 
 Closing the window lets you minimize to the Windows system tray or exit. Check **Don’t ask again** to remember your choice. Change it in **Settings → General → When closing Luma**. Click the tray icon to reopen, or right-click it to exit. When a launched game starts, Luma releases the library window and continues tracking playtime. The library reopens automatically after play unless you explicitly sent it to the tray.
 
@@ -24,7 +30,7 @@ Installed builds check GitHub Releases for newer stable installers when active, 
 | `src/main/services/` | Game discovery, file watching, artwork, playtime, updates and uninstall |
 | `src/main/providers/` | Steam, Epic Games, Discord, HoYoPlay and Silver Palace integrations |
 | `src/renderer/` | User interface, styles, scripts and English/Vietnamese translations |
-| `assets/` | Branding, built-in game artwork and sounds |
+| `assets/` | Luma branding and interface sounds |
 | `build/` | Electron Builder configuration and Windows installer customization |
 | `tests/` | Smoke tests using a temporary profile |
 | `tools/` | Development utilities, including the update preview |

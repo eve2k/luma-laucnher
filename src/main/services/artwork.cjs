@@ -4,35 +4,35 @@ const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const {randomUUID} = require('node:crypto')
 const {steamArt} = require('../providers/steam.cjs')
-const {silverArt} = require('../providers/silver-palace.cjs')
+const localArt = require('../providers/local-art.cjs')
 const hoyoArt = require('../providers/hoyoplay.cjs')
+const yostarArt = require('../providers/yostar.cjs')
+const gridArt = require('../providers/steamgriddb.cjs')
 const dir = path.join(app.getPath('userData'),'art')
-// Saved libraries refer to built-in images by their original filenames.
-const bundled = new Map([
-  ['Zenless.jpg','zenless-zone-zero/cover.jpg'],
-  ['Zenless.png','zenless-zone-zero/logo.png'],
-  ['Teyvat.jpg','genshin-impact/cover.jpg'],
-  ['Teyvat.png','genshin-impact/logo.png'],
-  ['Azur.jpg','azur-promilia/cover.jpg']
-])
-function artURL(value) {
-  const file = bundled.get(value)
-  return file ? pathToFileURL(path.join(__dirname,'../../../assets/artwork',file)).href : value
+const folders = {cover:'covers',hero:'backgrounds',logo:'logos',badge:'icons',localIcon:'icons'}
+const limit = 12000000
+function needsArt(game) {
+  if (!game.cover && !game.hero) return true
+  // A user-supplied cover may also be the intended implicit background.
+  return (!game.hero && game.cover?.includes(`/${game.id}-cover.`)) ||
+    (!!game.hoyo && (!game.logo || !game.cover))
 }
 const normalize = title => title.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const fetchData = url => fetch(url,{signal:AbortSignal.timeout(8500)})
-async function sources(game) {
-  if (game.hoyo) {
-    const images = await hoyoArt(game,fetchData,normalize)
-    if (images) return images
-  }
-  return steamArt(game,fetchData,normalize)
+async function cache(data,game,kind) {
+  const ext = imageType(data)
+  if (!ext || data.length>limit) return
+  const folder = path.join(dir,folders[kind])
+  const file = path.join(folder,`${game.id}-${kind}.${ext}`)
+  await fs.promises.mkdir(folder,{recursive:true})
+  await fs.promises.writeFile(file,data)
+  return pathToFileURL(file).href
 }
-async function download(url,game,kind) {
-  if (!/^https:\/\/(?:[\w.-]+\.)?(?:hoyoverse\.com|steamstatic\.com|discordapp\.com)\//i.test(url)) return
+async function download(url) {
+  if (!/^https:\/\/(?:[\w.-]+\.)?(?:hoyoverse\.com|steamstatic\.com|discordapp\.com|yo-star\.com|steamgriddb\.com)\//i.test(url)) return
   const response = await fetchData(url)
   if (!response.ok || !response.headers.get('content-type')?.startsWith('image/') ||
-      Number(response.headers.get('content-length'))>12000000) {
+      Number(response.headers.get('content-length'))>limit) {
     await response.body?.cancel()
     return
   }
@@ -40,42 +40,50 @@ async function download(url,game,kind) {
   let size = 0
   for await (const chunk of response.body) {
     size += chunk.length
-    if (size>12000000) return
+    if (size>limit) return
     chunks.push(chunk)
   }
   // Keep compressed files: Chromium decodes WebP/AVIF, unlike nativeImage.
-  const data = Buffer.concat(chunks)
-  const ext = imageType(data)
-  if (!ext || !/^[a-f0-9-]{36}$/i.test(game.id)) return
-  await fs.promises.mkdir(dir,{recursive:true})
-  const file = path.join(dir,`${game.id}-${kind}.${ext}`)
-  await fs.promises.writeFile(file,data)
-  return pathToFileURL(file).href
+  return Buffer.concat(chunks)
 }
-async function loadArt(game,discordImage) {
-  if (path.basename(game.file).toLowerCase()==='silverpalaceclient.exe' && /^[a-f0-9-]{36}$/i.test(game.id)) {
-    const local = await silverArt(game,dir).catch(()=>null)
-    if (local) return local
-  }
-  const urls = await sources(game).catch(()=>({}))
+async function readLocal(file) {
+  const stat = await fs.promises.lstat(file)
+  if (stat.isFile() && stat.size<=limit) return fs.promises.readFile(file)
+}
+async function loadArt(game,discordImage,manual=false) {
+  if (!/^[a-f0-9-]{36}$/i.test(game.id)) return {}
   const changes = {}
-  for (const [kind,url] of Object.entries(urls)) {
-    if (game[kind] || !url) continue
-    const file = await download(url,game,kind).catch(()=>null)
-    if (file) changes[kind] = file
+  const has = kind=>game[kind] || changes[kind]
+  const missing = ()=>!has('cover') && !has('hero')
+  async function fill(sources,read=download) {
+    const saved = new Map()
+    for (const [kind,source] of Object.entries(sources || {})) {
+      if (has(kind) || !source) continue
+      try {
+        if (!saved.has(source)) {
+          const data = await read(source)
+          if (data) saved.set(source,await cache(data,game,kind))
+        }
+        if (saved.get(source)) changes[kind] = saved.get(source)
+      } catch { /* An unavailable image should not block other providers. */ }
+    }
   }
-  if (!game.cover && !game.hero && !changes.cover && !changes.hero && !game.badge) {
+  await fill(await localArt(game).catch(()=>null),readLocal)
+  const incomplete = ()=>!has('cover') || !has('hero') || !has('logo')
+  if (game.hoyo && incomplete())
+    await fill(await hoyoArt(game,fetchData,normalize).catch(()=>null))
+  if (missing() && /^AzurPromilia(?:JP)?\.exe$/i.test(path.basename(game.file)))
+    await fill(await yostarArt(fetchData).catch(()=>null))
+  const searchSteam = !game.hoyo && (game.steam || (manual && (game.cover || game.hero)) || (game.cover && !has('hero')))
+  if (missing() || (searchSteam && incomplete()))
+    await fill(await steamArt(game,fetchData,normalize).catch(()=>null))
+  if (missing()) await fill(await gridArt(game,normalize).catch(()=>null))
+  if (missing() && !game.badge) {
     const url = await discordImage(game).catch(()=>null)
-    const badge = url && await download(url,game,'badge').catch(()=>null)
-    if (badge) changes.badge = badge
-    else if (!game.localIcon && /\.(exe|lnk)$/i.test(game.file) && fs.existsSync(game.file)) {
+    if (url) await fill({badge:url})
+    if (!changes.badge && !game.localIcon && /\.(exe|lnk)$/i.test(game.file) && fs.existsSync(game.file)) {
       const icon = await app.getFileIcon(game.file,{size:'large'}).catch(()=>null)
-      if (icon && !icon.isEmpty() && /^[a-f0-9-]{36}$/i.test(game.id)) {
-        await fs.promises.mkdir(dir,{recursive:true})
-        const file = path.join(dir,`${game.id}-icon.png`)
-        await fs.promises.writeFile(file,icon.toPNG())
-        changes.localIcon = pathToFileURL(file).href
-      }
+      if (icon && !icon.isEmpty()) changes.localIcon = await cache(icon.toPNG(),game,'localIcon')
     }
   }
   return changes
@@ -105,4 +113,4 @@ function discardImage(url) {
   if (/^[\da-f-]{36}\.(png|jpg|gif|webp|avif)$/.test(name))
     fs.promises.unlink(path.join(uploads,name)).catch(()=>{})
 }
-module.exports = {loadArt,storeImage,discardImage,artURL}
+module.exports = {loadArt,storeImage,discardImage,needsArt}

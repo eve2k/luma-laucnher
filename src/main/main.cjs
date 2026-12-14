@@ -9,7 +9,7 @@ const {discover,merge,identify,folders,drives,locations} = require('./services/d
 const {key} = require('./services/files.cjs')
 const watchInstalls = require('./services/watcher.cjs')
 const getCatalog = require('./providers/discord.cjs').catalog(app.getPath('userData'))
-const {loadArt,storeImage,discardImage,artURL} = require('./services/artwork.cjs')
+const {loadArt,storeImage,discardImage,needsArt} = require('./services/artwork.cjs')
 const {launch,track,stop,running,gameWindow,launchInfo,validTargets} = require('./services/playtime.cjs')
 const {uninstallPlan} = require('./services/uninstall.cjs')
 const {pathToFileURL,fileURLToPath} = require('node:url')
@@ -35,19 +35,26 @@ function save(next) {
   games = next
 }
 
-// Older libraries embedded entire JPEGs in every list IPC and playtime write.
+// These bare names were shipped up to 0.1.3. Never strip user file URLs.
+const retiredImages = new Set(['Zenless.jpg','Zenless.png','Teyvat.jpg','Teyvat.png','Azur.jpg'])
 async function migrateImages() {
   const files = new Map()
+  let changed = false
   const next = games.map(g=>({...g}))
   try {
     for (const game of next) for (const field of ['cover','hero','logo']) {
       const data = game[field]
+      if (retiredImages.has(data)) {
+        delete game[field]
+        changed = true
+        continue
+      }
       if (!data?.startsWith('data:image/') || !data.includes(';base64,')) continue
       const key = game.id+data
       if (!files.has(key)) files.set(key,await storeImage(Buffer.from(data.split(',')[1],'base64')))
       game[field] = files.get(key)
     }
-    if (files.size) save(next)
+    if (changed || files.size) save(next)
   } catch {
     for (const file of files.values()) discardImage(file)
   }
@@ -57,7 +64,6 @@ function restoreGame(record) {
   const game = {...identify(record.file),...record}
   if (path.basename(game.file).toLowerCase()==='silverpalaceclient.exe') {
     if (/^silver\s*palace\s*client$/i.test(game.title)) game.title = 'Silver Palace'
-    delete game.localIcon
   }
   for (const field of ['cover','hero','logo','badge','localIcon']) {
     const url = game[field]
@@ -70,16 +76,15 @@ function restoreGame(record) {
 function list() {
   return games.map(game => ({
     ...game, ...launchInfo(game), badge:game.badge || game.localIcon, installed:fs.existsSync(game.file),
-    cover:artURL(game.cover),hero:artURL(game.hero),logo:artURL(game.logo),
     playing:session?.game.id === game.id,
     started:session?.game.id === game.id ? session.started : 0,
     playMs:session?.game.id === game.id ? session.base : game.playMs
   }))
 }
 const fetching = new Map()
-function artwork(game) {
+function artwork(game,manual=false) {
   if (fetching.has(game.id)) return fetching.get(game.id)
-  const task = loadArt(game,getCatalog.image).then(images=>{
+  const task = loadArt(game,getCatalog.image,manual).then(images=>{
     const current = games.find(g=>g.id === game.id)
     if (!current || current.title!==game.title) return false
     const updates = Object.entries(images).filter(([k])=> !current[k])
@@ -130,8 +135,7 @@ const imageQueue = new Set()
 let loadingImages = false
 function queueImages(entries) {
   for (const g of entries) {
-    if ((!g.cover && !g.hero && (!g.badge || g.title==='Silver Palace')) || (!g.hero && g.cover?.includes(`/${g.id}-cover.`)))
-      imageQueue.add(g.id)
+    if (needsArt(g) && fs.existsSync(g.file)) imageQueue.add(g.id)
   }
   drainImages()
 }
@@ -407,7 +411,7 @@ ipcMain.handle('game', async (_, action, id, value) => {
       if (pending?.token===value) pending = null
       return
     case 'remove': case 'uninstall': return confirmAction(game,action,value)
-    case 'art': return artwork(game)
+    case 'art': return artwork(game,true)
     case 'syncArt':
       if (typeof value==='boolean') update({syncArt:value})
       break

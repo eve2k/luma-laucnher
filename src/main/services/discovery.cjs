@@ -9,21 +9,21 @@ const {silverFolders} = require('../providers/silver-palace.cjs')
 const system = path.join(process.env.SystemRoot, 'System32')
 const known = [
   ['SilverPalaceClient.exe','Silver Palace'],
-  ['ZenlessZoneZero.exe','Zenless Zone Zero','Zenless.jpg','Zenless.png','nap_global'],
-  ['AzurPromiliaJP.exe','Azur Promilia','Azur.jpg'],
-  ['AzurPromilia.exe','Azur Promilia','Azur.jpg'],
-  ['GenshinImpact.exe','Genshin Impact','Teyvat.jpg','Teyvat.png','hk4e_global'],
-  ['StarRail.exe','Honkai: Star Rail',null,null,'hkrpg_global'],
-  ['PetitPlanet.exe','Petit Planet',null,null,'hyg_global'],
-  ['BH3.exe','Honkai Impact 3rd',null,null,'bh3_global'],
+  ['ZenlessZoneZero.exe','Zenless Zone Zero','nap_global'],
+  ['AzurPromiliaJP.exe','Azur Promilia'],
+  ['AzurPromilia.exe','Azur Promilia'],
+  ['GenshinImpact.exe','Genshin Impact','hk4e_global'],
+  ['StarRail.exe','Honkai: Star Rail','hkrpg_global'],
+  ['PetitPlanet.exe','Petit Planet','hyg_global'],
+  ['BH3.exe','Honkai Impact 3rd','bh3_global'],
   ['Wuthering Waves.exe','Wuthering Waves'],
   ['Endfield.exe','Arknights: Endfield']
 ]
 function identify(file) {
   const match = known.find(([exe]) => exe.toLowerCase() === path.basename(file).toLowerCase())
   if (!match) return
-  const [,title,cover,logo,hoyo] = match
-  return {title, cover, logo, hoyo, file}
+  const [,title,hoyo] = match
+  return {title,hoyo,file}
 }
 async function registry(branch,...args) {
   try {
