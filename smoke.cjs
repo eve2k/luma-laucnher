@@ -1,4 +1,5 @@
-const {app} = require('electron')
+const {app,dialog,shell} = require('electron')
+const {once} = require('node:events')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -12,19 +13,22 @@ const fail = error=>{
   app.exit(1)
 }
 setTimeout(()=>fail(Error('Luma startup timed out')),30000).unref()
-app.on('browser-window-created',(_,win)=>{
+app.once('browser-window-created',(_,win)=>{
   const page = win.webContents
+  // Dialog close events need animation frames even on an occluded CI desktop.
+  page.setBackgroundThrottling(false)
   page.once('did-fail-load',(_,code,message)=>fail(Error(`${code}: ${message}`)))
   page.once('did-finish-load',async ()=>{
     try {
       const result = await page.executeJavaScript(`(async()=>{
         if (!welcome.open) await new Promise(resolve=>welcome.addEventListener('toggle',resolve,{once:true}))
+        const dismissed = new Promise(resolve=>welcome.addEventListener('close',resolve,{once:true}))
         welcome.close('later')
-        await new Promise(resolve=>welcome.addEventListener('close',resolve,{once:true}))
+        await dismissed
         await $('#settings').onclick()
         $('[data-panel=audio]').click()
         if (!$('#audio').checkVisibility()) throw Error('Audio panel unavailable')
-        await configure('volume',38)
+        if ($('#volume')) throw Error('Unexpected volume slider')
         await configure('sound',true)
         await configure('navSounds',false)
         cue('tick')
@@ -32,6 +36,7 @@ app.on('browser-window-created',(_,win)=>{
         await configure('navSounds',true)
         for (const name of Object.keys(classic)) {
           cue(name)
+          if (Math.abs(player.volume-classic[name][1]*.15)>.0001) throw Error('Wrong audio level')
           await new Promise((resolve,reject)=>{
             player.onended = resolve
             player.onerror = ()=>reject(Error('Cannot play '+name))
@@ -42,11 +47,29 @@ app.on('browser-window-created',(_,win)=>{
         if (player) throw Error('Player was not released')
         return await api.settings()
       })()`,true)
-      assert.equal(result.volume,38)
       assert.equal(result.sound,false)
       assert.equal(result.welcome,false)
-      assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'settings.json'))).volume,38)
+      assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'settings.json'))).sound,false)
       console.log('First launch, settings, Classic playback and mute passed')
+      const fetch = global.fetch
+      global.fetch = async ()=>({ok:true,json:async()=>({
+        tag_name:'v99.1.10',assets:[{name:'Luma-Setup-99.1.10-x64.exe',state:'uploaded'}]
+      })})
+      let url
+      shell.openExternal = async value=>{url=value}
+      dialog.showMessageBox = async ()=>({response:0})
+      await page.executeJavaScript('api.updates()')
+      global.fetch = fetch
+      assert.equal(url,'https://github.com/eve2k/luma-laucnher/releases/download/v99.1.10/Luma-Setup-99.1.10-x64.exe')
+      const closed = once(win,'closed')
+      win.close()
+      await closed
+      const created = once(app,'browser-window-created')
+      app.emit('second-instance')
+      const [,restored] = await created
+      await once(restored.webContents,'did-finish-load')
+      assert.equal(await restored.webContents.executeJavaScript('api.settings().then(s=>s.welcome)'),false)
+      console.log('Update download, tray and restore passed')
       app.quit()
     } catch (error) { fail(error) }
   })

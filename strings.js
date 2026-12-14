@@ -109,7 +109,7 @@ const strings = {
   audio: ['Âm thanh','Audio'],
   sound: ['Hiệu ứng âm thanh','Sound effects'],
   soundHint: ['Bộ Classic · Kenney Interface Sounds','Classic · Kenney Interface Sounds'],
-  volume: ['Âm lượng','Volume'],
+  updates: ['Kiểm tra cập nhật','Check for updates'],
   navSounds: ['Điều hướng','Navigation'],
   actionSounds: ['Thao tác','Actions'],
   noticeSounds: ['Thông báo','Notifications'],

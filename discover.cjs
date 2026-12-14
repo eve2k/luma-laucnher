@@ -10,6 +10,7 @@ const known = [
   ['AzurPromilia.exe','Azur Promilia','Azur.jpg'],
   ['GenshinImpact.exe','Genshin Impact','Teyvat.jpg','Teyvat.png','hk4e_global'],
   ['StarRail.exe','Honkai: Star Rail',null,null,'hkrpg_global'],
+  ['PetitPlanet.exe','Petit Planet',null,null,'hyg_global'],
   ['BH3.exe','Honkai Impact 3rd',null,null,'bh3_global'],
   ['Wuthering Waves.exe','Wuthering Waves'],
   ['Endfield.exe','Arknights: Endfield']

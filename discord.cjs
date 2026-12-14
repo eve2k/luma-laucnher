@@ -21,21 +21,22 @@ function compact(apps) {
     }
     if (!files.size) continue
     const aliases = Array.isArray(app.aliases) ? app.aliases.filter(validName).slice(0,8) : []
-    rows.push([app.id,app.name.trim(),aliases,[...files]])
+    const hash = [app.cover_image_hash,app.icon_hash].find(s=>/^[a-f0-9]{32}$/.test(s))
+    rows.push([app.id,app.name.trim(),aliases,[...files],hash])
   }
   return rows
 }
 
 function indexGames(rows) {
   const index = new Map()
-  for (const [id,title,aliases,patterns] of rows) {
+  for (const [id,title,aliases,patterns,hash] of rows) {
     if (!/^\d{15,22}$/.test(id) || !validName(title) || !Array.isArray(aliases) || !Array.isArray(patterns)) continue
     const titles = [title,...aliases].filter(validName).map(normalize).filter(t=>t.length>=3)
     for (const pattern of patterns) {
       if (!validName(pattern) || !pattern.endsWith('.exe')) continue
       const name = path.posix.basename(pattern)
       if (!index.has(name)) index.set(name,[])
-      index.get(name).push({id,title,titles,pattern})
+      index.get(name).push({id,title,titles,pattern,hash})
     }
   }
   return index
@@ -67,15 +68,39 @@ function matchGame(index,dir,filename) {
 async function download() {
   const response = await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'error',credentials:'omit'})
   if (!response.ok || Number(response.headers.get('content-length'))>limit) throw Error('Discord feed unavailable')
-  const chunks = []
-  let size = 0
+  // Decode one top-level object at a time. The full feed and its parsed
+  // object tree otherwise coexist with the index and the running library.
+  const decoder = new TextDecoder()
+  const rows = []
+  let size = 0, depth = 0, quoted = false, escape = false, pending = '', state = 'start'
   for await (const chunk of response.body) {
     size += chunk.length
     if (size>limit) throw Error('Discord feed too large')
-    chunks.push(chunk)
+    const text = decoder.decode(chunk,{stream:true})
+    let start = 0
+    for (let i=0;i<text.length;i++) {
+      const c = text[i]
+      if (!depth) {
+        if (/\s/.test(c)) continue
+        if (state==='start' && c==='[') state='item'
+        else if (state==='separator' && c===',') state='item'
+        else if (state==='separator' && c===']') state='end'
+        else if (state==='item' && c==='{') { start=i; depth=1 }
+        else throw Error('Invalid Discord feed')
+      } else if (escape) escape=false
+      else if (quoted && c==='\\') escape=true
+      else if (c==='"') quoted=!quoted
+      else if (!quoted && c==='{') depth++
+      else if (!quoted && c==='}' && --depth===0) {
+        const item = JSON.parse(pending+text.slice(start,i+1))
+        rows.push(...compact([item]))
+        pending = ''
+        state = 'separator'
+      }
+    }
+    if (depth) pending += text.slice(start)
   }
-  const rows = compact(JSON.parse(Buffer.concat(chunks).toString('utf8')))
-  if (rows.length<1000) throw Error('Incomplete Discord feed')
+  if (state!=='end' || rows.length<1000) throw Error('Incomplete Discord feed')
   return rows
 }
 
@@ -85,14 +110,17 @@ function catalog(directory) {
   let reference, next = 0, pending
   async function load() {
     let current = reference?.deref()
+    let fallback
     if (!current) {
       try {
         const {updated,rows} = JSON.parse(await fs.readFile(file,'utf8'))
-        const cached = indexGames(rows)
-        if (cached.size>=1000) {
-          current = cached
-          if (Number.isFinite(updated) && updated<=Date.now()) next = Math.max(next,updated+week)
-        }
+        if (rows[0]?.length>=5 && Number.isFinite(updated) && updated<=Date.now() && updated+week>Date.now()) {
+          const cached = indexGames(rows)
+          if (cached.size>=1000) {
+            current = cached
+            next = Math.max(next,updated+week)
+          }
+        } else if (Array.isArray(rows) && rows.length>=1000) fallback = rows
       } catch { /* First run or invalid cache. */ }
     }
     if (Date.now()>=next) {
@@ -107,6 +135,9 @@ function catalog(directory) {
         next = Date.now()+15*60000
       }
     }
+    if (!current && fallback) {
+      try { current = indexGames(fallback) } catch { /* Invalid offline cache. */ }
+    }
     // Let the runtime reclaim the lookup table once a scan releases it.
     if (current) reference = new WeakRef(current)
     return current
@@ -117,6 +148,15 @@ function catalog(directory) {
     return pending ||= load().finally(()=>pending=null)
   }
   get.peek = ()=>reference?.deref()
+  get.image = async game=>{
+    const index = await get()
+    if (!index) return
+    const title = normalize(game.title)
+    for (const matches of index.values()) for (const entry of matches) {
+      if (game.discordId ? entry.id!==game.discordId : !entry.titles.includes(title)) continue
+      if (/^[a-f0-9]{32}$/.test(entry.hash)) return `https://cdn.discordapp.com/app-icons/${entry.id}/${entry.hash}.png?size=512`
+    }
+  }
   return get
 }
 module.exports = {catalog,matchGame}

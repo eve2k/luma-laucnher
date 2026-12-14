@@ -8,9 +8,13 @@ Get `Luma-Setup-<version>-x64.exe` from [Releases](https://github.com/eve2k/luma
 
 By default, uninstalling keeps your library. Select **Also delete my Luma data** to remove preferences, game entries, playtime, cached artwork and the detection database from `%APPDATA%\Luma`. The next install starts with first-time setup. Installed games and original media files are not removed.
 
-On first launch, choose the interface language and visual mode, then select a scan method or add games manually. **Settings → Audio** lets you preview Classic, set the volume and enable sounds for navigation, actions and notifications separately.
+On first launch, choose the interface language and visual mode, then select a scan method or add games manually. **Settings → Audio** lets you preview Classic and enable navigation, action and notification sounds separately. Master volume is fixed at 15%.
 
-Game detection uses launcher manifests, local engine files and a cached copy of Discord's detectable applications list. Scanning works without Discord. Artwork lookup uses online sources including Steam and HoYoPlay.
+Game detection uses launcher manifests, local engine files and a cached copy of Discord's detectable applications list. Scanning works without Discord. Luma looks up missing images by game ID or title using HoYoPlay and Steam, with Discord artwork as a fallback. Custom artwork takes priority.
+
+Closing the window lets you minimize to the Windows system tray or exit. Click the tray icon to reopen, or right-click it to exit. When a launched game starts, Luma releases the library window and continues tracking playtime. The library reopens automatically after play unless you explicitly sent it to the tray.
+
+Installed builds check GitHub Releases for newer stable installers when active, at most once every six hours. **Settings → General → Check for updates** also checks on demand. Choose **Download update**, exit Luma and run the downloaded installer to update in place.
 
 ## Development
 

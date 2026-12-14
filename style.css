@@ -14,8 +14,9 @@ i,svg { display:block; width:20px; height:20px; flex:none }
 #art,#art::after,#art>div { position:absolute; inset:0; pointer-events:none }
 #art { z-index:-1; overflow:hidden }
 #art::after { content:""; background:linear-gradient(90deg,var(--ink) 0%,#090c13e0 16%,transparent 66%),linear-gradient(#060911ba,transparent 24%,transparent 40%,var(--ink) 79%) }
-#art>div { left:19%; bottom:13%; background-position:center 32%; background-size:cover; mask-image:linear-gradient(90deg,transparent,black 36%); animation:drift 15s ease-in-out alternate infinite }
-@keyframes drift { to { transform:scale(1.065) translate(-.5%,1%) } }
+#art>div { left:19%; bottom:13%; background-position:center 32%; background-size:cover; mask-image:linear-gradient(90deg,transparent,black 36%) }
+.badge { position:absolute; top:42%; left:65%; transform:translate(-50%,-50%); height:min(58%,240px); border-radius:18% }
+.card .badge { left:50% }
 header { padding:42px var(--pad) 0; gap:14px; -webkit-app-region:drag; font-size:15px }
 header button,label,nav { -webkit-app-region:no-drag }
 strong { font-size:24px; letter-spacing:3px; font-weight:900; gap:9px }
@@ -90,6 +91,7 @@ h2 { margin:0; font-size:21px; letter-spacing:-.4px }
 .card::before { content:""; z-index:-1; background:linear-gradient(transparent 32%,#060910ea) }
 .card::after { content:""; z-index:0; background:radial-gradient(circle at var(--x) var(--y),#fff3,transparent 52%); opacity:0; transition:opacity .3s }
 .card:hover .image { transform:scale(1.1) }
+.card { content-visibility:auto }
 .card:hover::after { opacity:1 }
 .card span { position:absolute; bottom:10%; left:6%; max-width:88%; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; font-weight:700; font-size:clamp(17px,1.55vw,28px); text-shadow:0 2px 8px #0009 }
 .card i { position:absolute; right:14px; top:14px; color:#ff829f; filter:drop-shadow(0 2px 4px #201329) }
@@ -176,8 +178,6 @@ footer .row { view-transition-name:toolbar }
 #preferences label { cursor:pointer; padding:16px 18px; height:auto; min-height:82px; margin-bottom:10px; background:#ffffff06; box-shadow:inset 0 0 0 1px #ffffff0e; border-radius:14px; color:white; width:100%; justify-content:space-between; gap:18px; font-size:16px }
 #preferences label:hover { background:#ffffff0b }
 #preferences #audio label { min-height:56px; padding:12px 16px }
-#volume { flex:1; width:auto; margin:0; padding:0; accent-color:var(--lime); cursor:pointer }
-#audio output { width:46px; text-align:right; font-variant-numeric:tabular-nums; color:var(--lime) }
 #preferences #previewSound { display:flex; margin:16px 0; color:var(--lime) }
 #preferences b { font-weight:600 }
 #preferences small,.autosave { display:block; margin-top:4px; color:#acb8c9; font:400 14px/1.4 "Segoe UI" }

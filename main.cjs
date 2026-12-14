@@ -1,8 +1,9 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Tray, Menu, shell } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 app.setAppUserModelId('io.github.eve2k.luma')
+app.disableHardwareAcceleration()
 
 const {discover,merge,identify,key,folders,drives,locations} = require('./discover.cjs')
 const watchInstalls = require('./discovery-watch.cjs')
@@ -10,14 +11,15 @@ const getCatalog = require('./discord.cjs').catalog(app.getPath('userData'))
 const {loadArt,storeImage,discardImage} = require('./media.cjs')
 const {launch,track,stop,running,gameWindow,launchInfo,validTargets} = require('./play.cjs')
 const {uninstallPlan} = require('./uninstall.cjs')
-const {pathToFileURL} = require('node:url')
+const {pathToFileURL,fileURLToPath} = require('node:url')
 const settings = path.join(app.getPath('userData'),'settings.json')
 const store = path.join(app.getPath('userData'), 'games.json')
 const firstLaunch = !fs.existsSync(settings) && !fs.existsSync(store)
-const prefs = {language:'vi',roots:[],ignored:[],sound:false,volume:55,navSounds:true,actionSounds:true,noticeSounds:true,
+const prefs = {language:'vi',roots:[],ignored:[],sound:false,navSounds:true,actionSounds:true,noticeSounds:true,
   motion:true,logos:true,auto:!firstLaunch,welcome:firstLaunch,
   ...(fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings,'utf8')) : {})}
 prefs.liveDiscovery ??= prefs.auto
+delete prefs.volume
 const savePrefs = () => fs.writeFileSync(settings,JSON.stringify(prefs))
 let session, scanning
 const notify = message => {
@@ -31,9 +33,37 @@ function save(next) {
   games = next
 }
 
+// Older libraries embedded entire JPEGs in every list IPC and playtime write.
+async function migrateImages() {
+  const files = new Map()
+  const next = games.map(g=>({...g}))
+  try {
+    for (const game of next) for (const field of ['cover','hero','logo']) {
+      const data = game[field]
+      if (!data?.startsWith('data:image/') || !data.includes(';base64,')) continue
+      const key = game.id+data
+      if (!files.has(key)) files.set(key,await storeImage(Buffer.from(data.split(',')[1],'base64')))
+      game[field] = files.get(key)
+    }
+    if (files.size) save(next)
+  } catch {
+    for (const file of files.values()) discardImage(file)
+  }
+}
+
+function restoreGame(record) {
+  const game = {...identify(record.file),...record}
+  for (const field of ['cover','hero','logo','badge','localIcon']) {
+    const url = game[field]
+    if (url?.startsWith('file:') && url.includes(`/${game.id}-`) && !fs.existsSync(fileURLToPath(url)))
+      delete game[field]
+  }
+  return game
+}
+
 function list() {
   return games.map(game => ({
-    ...game, ...launchInfo(game), installed:fs.existsSync(game.file),
+    ...game, ...launchInfo(game), badge:game.badge || game.localIcon, installed:fs.existsSync(game.file),
     playing:session?.game.id === game.id,
     started:session?.game.id === game.id ? session.started : 0,
     playMs:session?.game.id === game.id ? session.base : game.playMs
@@ -42,9 +72,9 @@ function list() {
 const fetching = new Map()
 function artwork(game) {
   if (fetching.has(game.id)) return fetching.get(game.id)
-  const task = loadArt(game).then(images=>{
+  const task = loadArt(game,getCatalog.image).then(images=>{
     const current = games.find(g=>g.id === game.id)
-    if (!current) return false
+    if (!current || current.title!==game.title) return false
     const updates = Object.entries(images).filter(([k])=> !current[k])
     if (!updates.length) return false
     save(games.map(g=>g === current ? {...g,...Object.fromEntries(updates)} : g))
@@ -86,13 +116,29 @@ function importGames(found,live=false) {
   if (live && !added) return 0
   if (added) save(next)
   notify(live ? {discovered:added===1 ? next.at(-1).title : added} : undefined)
-  const missing = (live ? next.slice(-added) : next).filter(g=>!g.cover && (g.steam || g.epic || g.hoyo || g.local))
-  async function worker() {
-    while (missing.length && !session) await artwork(missing.shift())
-  }
-  worker()
-  if (!live) worker()
+  queueImages(live ? next.slice(-added) : next)
   return added
+}
+const imageQueue = new Set()
+let loadingImages = false
+function queueImages(entries) {
+  for (const g of entries) {
+    if ((!g.cover && !g.hero && !g.badge) || (!g.hero && g.cover?.includes(`/${g.id}-cover.`)))
+      imageQueue.add(g.id)
+  }
+  drainImages()
+}
+async function drainImages() {
+  if (loadingImages || session || quitting || win.isDestroyed()) return
+  loadingImages = true
+  try {
+    for (const id of imageQueue) {
+      if (session || quitting || win.isDestroyed()) break
+      imageQueue.delete(id)
+      const game = games.find(g=>g.id===id)
+      if (game) await artwork(game)
+    }
+  } finally { loadingImages = false }
 }
 ipcMain.handle('settings',(_,name,value)=>{
   if (name==='welcome' && prefs.welcome) {
@@ -102,13 +148,10 @@ ipcMain.handle('settings',(_,name,value)=>{
     }
     savePrefs()
     startDiscovery()
+    setTimeout(autoCheck,4000).unref()
   }
   if (name === 'language' && ['en','vi'].includes(value)) {
     prefs.language = value
-    savePrefs()
-  }
-  if (name==='volume' && Number.isInteger(value) && value>=0 && value<=100) {
-    prefs.volume = value
     savePrefs()
   }
   if (typeof value === 'boolean') {
@@ -121,7 +164,7 @@ ipcMain.handle('settings',(_,name,value)=>{
     if (name === 'fullscreen') win.setFullScreen(value)
   }
   return {language:prefs.language,motion:prefs.motion,logos:prefs.logos,sound:prefs.sound,auto:prefs.auto,welcome:prefs.welcome,
-    volume:prefs.volume,navSounds:prefs.navSounds,actionSounds:prefs.actionSounds,noticeSounds:prefs.noticeSounds,
+    version:app.getVersion(),navSounds:prefs.navSounds,actionSounds:prefs.actionSounds,noticeSounds:prefs.noticeSounds,
     liveDiscovery:prefs.liveDiscovery,fullscreen:win.isFullScreen(),startup:app.getLoginItemSettings().openAtLogin}
 })
 ipcMain.handle('scan',async (_,mode,options={})=>{
@@ -198,7 +241,7 @@ async function play(game,resume=false) {
   session = current
   pauseDiscovery()
   try { if (!resume) await launch(game,current.automation.signal) }
-  catch (error) { session = null; pauseDiscovery(); throw error }
+  catch (error) { session = null; pauseDiscovery(); drainImages(); throw error }
   if (resume) notify()
   const checkpoint = (started,elapsed) => {
     const first = !current.started
@@ -207,11 +250,14 @@ async function play(game,resume=false) {
     if (first) {
       current.automation.abort()
       notify()
-      if (!resume && !win.isFocused() && !win.isMinimized()) {
-        // Let the library slide out before the renderer releases its artwork.
+      if (!resume && !win.isDestroyed()) {
+        current.sleepOnBlur = true
+        scheduleSleep()
+        // Some games open behind the launcher without sending a blur event.
         setTimeout(()=>{
-          if (session===current && !win.isDestroyed() && !win.isFocused() && !win.isMinimized()) win.minimize()
-        },prefs.motion ? 460 : 0)
+          if (session===current && current.sleepOnBlur && !prompting && !current.stopping && !current.force)
+            toTray(true)
+        },1800).unref()
       }
     }
   }
@@ -248,6 +294,7 @@ function saveTime({game,base,started},elapsed) {
     {...g,lastPlayed:started,playMs:base+Math.max(0,elapsed)} : g))
 }
 app.on('before-quit',()=>{
+  quitting = true
   monitor?.close()
   preview?.controller.abort()
   session?.automation.abort()
@@ -255,12 +302,15 @@ app.on('before-quit',()=>{
 })
 function finish(current,message) {
   current.automation.abort()
-  if (session !== current || win.isDestroyed()) return
+  if (session !== current || quitting) return
   session = null
   pauseDiscovery()
-  if (win.isMinimized()) win.restore()
-  win.focus()
-  notify({id:current.game.id,message})
+  if (win.isDestroyed() && !autoReturn) return
+  showLibrary()
+  drainImages()
+  const send = ()=>notify({id:current.game.id,message})
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load',send)
+  else send()
 }
 
 let pending
@@ -302,7 +352,7 @@ ipcMain.handle('add', async () => {
   if (existing) return existing.id
   const game = { id: randomUUID(), file, title: path.parse(file).name, ...identify(file) }
   save([...games, game])
-  if (!game.cover) artwork(game)
+  queueImages([game])
   return game.id
 })
 ipcMain.handle('game', async (_, action, id, value) => {
@@ -331,6 +381,7 @@ ipcMain.handle('game', async (_, action, id, value) => {
         session.automation.abort()
         session = null
         pauseDiscovery()
+        drainImages()
         notify()
         return true
       }
@@ -377,30 +428,133 @@ ipcMain.handle('game', async (_, action, id, value) => {
   }
 })
 
+let tray, autoReturn, quitting, prompting, sleepTimer, windowState
+const text = (vi,en)=>prefs.language==='vi' ? vi : en
+const icon = path.join(__dirname,'build','icon.ico')
+let checking, announced
+async function checkUpdates(manual=false) {
+  if (checking || prompting || win.isDestroyed()) return
+  if (!manual && (session || prefs.welcome || !win.isVisible() || win.isMinimized())) return
+  checking = true
+  const owner = win
+  try {
+    const update = await require('./updates.cjs')(app.getVersion())
+    if (owner.isDestroyed() || prompting || quitting || (!manual && (session || !owner.isFocused()))) return
+    if (!update) {
+      if (manual) await dialog.showMessageBox(owner,{message:text('Bạn đang dùng bản Luma mới nhất.','Luma is up to date.')})
+      return
+    }
+    if (!manual && announced===update.version) return
+    announced = update.version
+    const {response} = await dialog.showMessageBox(owner,{
+      title:'Luma',type:'info',message:text(`Đã có Luma ${update.version}`,`Luma ${update.version} is available`),
+      detail:text('Tải bộ cài từ GitHub, thoát Luma rồi chạy bộ cài để cập nhật. Thư viện của bạn sẽ được giữ lại.',
+        'Download from GitHub, exit Luma and run the installer. Your library will be kept.'),
+      buttons:[text('Tải bản cập nhật','Download update'),text('Để sau','Later')],cancelId:1
+    })
+    if (response===0) await shell.openExternal(update.url)
+  } catch {
+    if (manual && !owner.isDestroyed()) await dialog.showMessageBox(owner,{
+      message:text('Không thể kiểm tra cập nhật. Hãy thử lại sau.','Could not check for updates. Try again later.')})
+  } finally { checking = false }
+}
+ipcMain.handle('updates',()=>checkUpdates(true))
+let nextCheck = 0
+function autoCheck() {
+  if (!app.isPackaged || Date.now()<nextCheck || prefs.welcome || session || win.isDestroyed() || !win.isFocused()) return
+  nextCheck = Date.now()+6*3600000
+  checkUpdates()
+}
+function toTray(automatic) {
+  if (quitting || win.isDestroyed()) return
+  if (session) session.sleepOnBlur = false
+  tray = new Tray(icon)
+  tray.setToolTip('Luma')
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {label:text('Mở Luma','Open Luma'),click:showLibrary},
+    {label:text('Thoát Luma','Exit Launcher'),click:()=>app.quit()}
+  ]))
+  tray.on('click',showLibrary)
+  autoReturn = automatic
+  windowState = {...win.getNormalBounds(),fullscreen:win.isFullScreen(),maximized:win.isMaximized()}
+  preview?.controller.abort()
+  preview = null
+  pauseDiscovery()
+  win.destroy()
+}
+function scheduleSleep() {
+  clearTimeout(sleepTimer)
+  if (!session?.started || prompting || win.isDestroyed() || (!session.sleepOnBlur && !win.isMinimized())) return
+  sleepTimer = setTimeout(()=>{
+    if (session?.started && !prompting && !win.isDestroyed() && (win.isMinimized() || !win.isFocused())) toTray(true)
+  },600)
+}
+async function closeLibrary(event) {
+  if (quitting) return
+  event.preventDefault()
+  if (prompting) return
+  prompting = true
+  try {
+    const {response} = await dialog.showMessageBox(win,{
+      type:'question',title:'Luma',message:text('Bạn muốn đóng Luma thế nào?','Close Luma?'),
+      detail:text('Thu nhỏ để Luma chạy nền. Bấm biểu tượng Luma ở khay hệ thống để mở lại.',
+        'Minimize to keep Luma running in the background. Click its system tray icon to reopen.'),
+      buttons:[text('Thu nhỏ xuống khay','Minimize to tray'),text('Thoát Luma','Exit Launcher'),text('Hủy','Cancel')],
+      defaultId:0,cancelId:2
+    })
+    if (response===0) toTray(false)
+    if (response===1) app.quit()
+  } finally { prompting = false }
+}
+function showLibrary() {
+  if (quitting || !app.isReady()) return
+  if (win && !win.isDestroyed()) {
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+    return
+  }
+  tray?.destroy()
+  tray = null
+  if (session) session.sleepOnBlur = false
+  autoReturn = false
+  win = new BrowserWindow({
+    icon,
+    width: 1280, height: 800, minWidth: 850, minHeight: 590,
+    ...windowState,
+    backgroundColor: '#080b12', titleBarStyle: 'hidden',
+    titleBarOverlay: {color: '#00000000', symbolColor: '#ffffff', height: 40},
+    webPreferences: {preload: path.join(__dirname, 'preload.cjs'), sandbox: true}
+  })
+  win.removeMenu()
+  if (windowState?.maximized) win.maximize()
+  win.on('close',closeLibrary)
+  win.on('focus',()=>setTimeout(autoCheck,4000).unref())
+  win.on('blur',scheduleSleep)
+  win.on('minimize',()=>{notify({minimized:true}); scheduleSleep()})
+  win.on('restore',()=>notify({minimized:false}))
+  win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
+  win.webContents.on('will-navigate', e => e.preventDefault())
+  win.loadFile(path.join(__dirname,'index.html'))
+  drainImages()
+}
+app.on('window-all-closed',()=>{ if (!tray) app.quit() })
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => { win?.restore(); win?.focus() })
-  app.whenReady().then(() => {
+  app.on('second-instance',showLibrary)
+  app.whenReady().then(async () => {
     games = fs.existsSync(store) ? JSON.parse(fs.readFileSync(store,'utf8')) : []
-    games = games.map(g=>({...identify(g.file),...g}))
-    win = new BrowserWindow({
-      icon:path.join(__dirname,'build','icon.ico'),
-      width: 1280, height: 800, minWidth: 850, minHeight: 590,
-      backgroundColor: '#080b12', titleBarStyle: 'hidden',
-      titleBarOverlay: {color: '#00000000', symbolColor: '#ffffff', height: 40},
-      webPreferences: {preload: path.join(__dirname, 'preload.cjs'), sandbox: true}
-    })
-    win.removeMenu()
-    win.on('minimize',()=>notify({minimized:true}))
-    win.on('restore',()=>notify({minimized:false}))
-    win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
-    win.webContents.on('will-navigate', e => e.preventDefault())
-    win.loadFile('index.html')
+    games = games.map(restoreGame)
+    await migrateImages()
+    showLibrary()
+    setInterval(autoCheck,6*3600000).unref()
     resumeLastGame().catch(()=>{}).then(()=>{
-      if (win.isDestroyed() || prefs.welcome || (!prefs.auto && !prefs.liveDiscovery)) return
+      if (prefs.welcome) return
+      if (!prefs.auto || session) queueImages(games)
+      if (!prefs.auto && !prefs.liveDiscovery) return
       const sources = locations()
       startDiscovery(sources)
-      if (prefs.auto && !session) scan(sources).catch(()=>notify({message:'scanError'}))
+      if (prefs.auto && !session) scan(sources).catch(()=>{queueImages(games); notify({message:'scanError'})})
     })
   })
 }

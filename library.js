@@ -80,6 +80,7 @@ window.onunhandledrejection = () => report(t('fileError'),'error')
 
 function artwork(game) {
   if (game?.cover) return `url("${game.cover}")`
+  if (game?.hero) return `url("${game.hero}")`
   const hue = parseInt(game?.id.slice(0,4) || '0',16) % 360
   return `radial-gradient(ellipse at 70% 30%,hsl(${hue} 70% 55%),#352554 55%,#111725)`
 }
@@ -102,12 +103,13 @@ function select(id, scroll = true) {
   selected = game?.id
   const art = game?.hero ? `url("${game.hero}")` : artwork(game)
   const video = !overview && motion() && game?.video
-  const artKey = art + (video || '')
+  const artKey = art + (video || '') + (game?.badge || '')
   if (lastArt !== artKey) {
     lastArt = artKey
     tint(game)
     const layer = document.createElement('div')
     layer.style.backgroundImage = art
+    if (game?.badge && !game.hero && !game.cover) layer.append(badge(game))
     if (video) {
       const player = document.createElement('video')
       player.muted = player.loop = player.autoplay = true
@@ -115,7 +117,9 @@ function select(id, scroll = true) {
       player.src = video
       layer.append(player)
     }
-    $('#art').append(layer)
+    const artRoot = $('#art')
+    while (artRoot.childElementCount>1) artRoot.firstChild.remove()
+    artRoot.append(layer)
     const fade = layer.animate([{opacity:0},{opacity:1}], {duration:motion()?540:0})
     fade.onfinish = () => {
       while (layer.previousSibling) layer.previousSibling.remove()
@@ -182,6 +186,14 @@ function fitLogo() {
 $('#logo').onload = fitLogo
 window.addEventListener('resize',()=>{ if (!$('#logo').hidden) fitLogo() })
 
+function badge(game) {
+  const image = document.createElement('img')
+  image.className = 'badge'
+  image.alt = ''
+  image.loading = 'lazy'
+  image.src = game.badge
+  return image
+}
 function card(game,index) {
   const item = document.createElement('button')
   item.className = 'card'
@@ -189,6 +201,7 @@ function card(game,index) {
   item.style.animationDelay = Math.min(6,index)*65 + 'ms'
   item.innerHTML = '<div class="image"></div><span></span>' + (game.favorite?`<i>${icon('heart')}</i>`:'')
   item.firstChild.style.backgroundImage = artwork(game)
+  if (game.badge && !game.cover && !game.hero) item.firstChild.append(badge(game))
   item.querySelector('span').textContent = game.title
   item.title = game.title
   item.onclick = () => overview ? changeView(false,game.id) : select(game.id)
@@ -567,9 +580,8 @@ async function configure(key,value) {
   options = await api.settings(key,value)
   document.body.classList.toggle('still',!motion())
   for (const box of document.querySelectorAll('#preferences input[role=switch]')) box.checked = options[box.id]
-  $('#volume').value = options.volume
-  $('#audio output').value = `${options.volume}%`
-  if (!options.sound || !options.volume) silence()
+  $('#version').textContent = `Luma ${options.version}`
+  if (!options.sound) silence()
   if (previousLanguage !== options.language) {
     localize()
     if (previousLanguage) render()
@@ -598,8 +610,11 @@ for (const box of document.querySelectorAll('#preferences input[role=switch]')) 
   await configure(box.id,box.checked)
   cue('toggle')
 }
-$('#volume').oninput = e=>$('#audio output').value = `${e.target.value}%`
-$('#volume').onchange = e=>configure('volume',e.target.valueAsNumber)
+$('#updates').onclick = async event=>{
+  const button = event.currentTarget
+  button.disabled = true
+  try { await api.updates() } finally { button.disabled = false }
+}
 $('#previewSound').onclick = ()=>cue('confirmation',true)
 
 const scanner = $('#scanner')

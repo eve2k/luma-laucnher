@@ -26,7 +26,7 @@ function silence() {
 }
 function cue(name,preview=false) {
   const [group,level] = classic[name]
-  if (minimized || !options.volume || (!preview && (!options.sound || !options[group]))) return
+  if (minimized || (!preview && (!options.sound || !options[group]))) return
   if (name==='tick') {
     const now = performance.now()
     if (now-lastTick<85) return
@@ -36,6 +36,6 @@ function cue(name,preview=false) {
   const src = `sounds/classic/${name==='notice'?'confirmation':name}_001.ogg`
   if (player.getAttribute('src')!==src) player.src = src
   else player.currentTime = 0
-  player.volume = level * options.volume / 100
+  player.volume = level * .15
   player.play().catch(()=>{})
 }
