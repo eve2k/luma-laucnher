@@ -44,9 +44,14 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP LumaTest
           $process = Start-Process $setup.FullName -ArgumentList "/S /D=$target" -PassThru -Wait
           if ($process.ExitCode -or !(Test-Path "$target\Luma.exe")) { throw 'Installation failed' }
+          $profileDir = Join-Path $env:APPDATA Luma
+          New-Item -ItemType Directory -Force $profileDir | Out-Null
+          $library = Join-Path $profileDir games.json
+          '[]' | Set-Content $library
           $remove = Get-Item "$target\Uninstall Luma.exe"
           $process = Start-Process $remove.FullName -ArgumentList '/S' -PassThru -Wait
           if ($process.ExitCode -or (Test-Path "$target\Luma.exe")) { throw 'Uninstall failed' }
+          if (!(Test-Path $library) -or (Get-Content $library) -ne '[]') { throw 'Silent uninstall changed the library' }
           $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLower()
           "$hash  $($setup.Name)" | Set-Content "$($setup.FullName).sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4

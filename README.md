@@ -4,7 +4,9 @@ A Windows x64 game library built with Electron. Browse games, customize artwork,
 
 ## Install
 
-Get `Luma-Setup-<version>-x64.exe` from [Releases](https://github.com/eve2k/luma-laucnher/releases) and run it. Use **Settings → Apps → Installed apps → Luma → Uninstall** in Windows to remove the application. Games and the library in `%APPDATA%\Luma` are preserved.
+Get `Luma-Setup-<version>-x64.exe` from [Releases](https://github.com/eve2k/luma-laucnher/releases) and run it. Use **Settings → Apps → Installed apps → Luma → Uninstall** in Windows to remove the application.
+
+By default, uninstalling keeps your library. Select **Also delete my Luma data** to remove preferences, game entries, playtime, cached artwork and the detection database from `%APPDATA%\Luma`. The next install starts with first-time setup. Installed games and original media files are not removed.
 
 On first launch, choose the interface language and visual mode, then select a scan method or add games manually. **Settings → Audio** lets you preview Classic, set the volume and enable sounds for navigation, actions and notifications separately.
 

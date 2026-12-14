@@ -1,7 +1,7 @@
 {
   "name": "luma-library",
   "productName": "Luma",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Luma game library for Windows",
   "author": "eve2k",
@@ -17,6 +17,7 @@
     "files": ["*.js", "*.cjs", "!smoke.cjs", "index.html", "style.css", "*.png", "*.jpg", "sounds/**/*", "build/icon.ico"],
     "win": { "icon": "build/icon.ico", "target": "nsis" },
     "nsis": {
+      "include": "build/installer.nsh",
       "artifactName": "Luma-Setup-${version}-x64.exe",
       "oneClick": false,
       "perMachine": false,
