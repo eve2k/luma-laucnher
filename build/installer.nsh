@@ -66,6 +66,7 @@
     Delete "$APPDATA\${PRODUCT_FILENAME}\discord-win32-v1.json"
     Delete "$APPDATA\${PRODUCT_FILENAME}\discord-win32-v1.json.tmp"
     RMDir /r "$APPDATA\${PRODUCT_FILENAME}\art"
+    RMDir /r "$APPDATA\${PRODUCT_FILENAME}\updates"
     ${If} $installMode == "all"
       SetShellVarContext all
     ${EndIf}

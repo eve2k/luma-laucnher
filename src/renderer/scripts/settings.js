@@ -4,6 +4,7 @@ async function configure(key,value) {
   document.body.classList.toggle('still',!motion())
   for (const box of document.querySelectorAll('#preferences input[role=switch]')) box.checked = options[box.id]
   $('#version').textContent = `Luma ${options.version}`
+  $('#aboutVersion').textContent = `Luma v${options.version}`
   $('#closeMode').value = options.closeMode
   if (!options.sound) silence()
   if (previousLanguage !== options.language) {
@@ -12,6 +13,7 @@ async function configure(key,value) {
   } else if (selected) select(selected,false)
 }
 $('#language').onchange = e => configure('language',e.target.value)
+$('#projectLink').onclick = ()=>api.project()
 $('#closeMode').onchange = e => configure('closeMode',e.target.value)
 for (const button of document.querySelectorAll('[data-panel]')) {
   button.onclick = () => {
@@ -34,11 +36,6 @@ $('#preferences').onclose = ()=>cue('close')
 for (const box of document.querySelectorAll('#preferences input[role=switch]')) box.onchange = async ()=>{
   await configure(box.id,box.checked)
   cue('toggle')
-}
-$('#updates').onclick = async event=>{
-  const button = event.currentTarget
-  button.disabled = true
-  try { await api.updates() } finally { button.disabled = false }
 }
 $('#previewSound').onclick = ()=>cue('confirmation',true)
 

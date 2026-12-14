@@ -50,6 +50,10 @@ jobs:
           New-Item -ItemType Directory -Force $profileDir | Out-Null
           $library = Join-Path $profileDir games.json
           '[]' | Set-Content $library
+          $upgrade = Start-Process $setup.FullName -ArgumentList '/S','--updated' -PassThru -Wait
+          if ($upgrade.ExitCode -or !(Test-Path "$target\Luma.exe") -or (Get-Content $library) -ne '[]') {
+            throw 'In-place update failed or changed the library'
+          }
           $remove = Get-Item "$target\Uninstall Luma.exe"
           $process = Start-Process $remove.FullName -ArgumentList '/S' -PassThru -Wait
           if ($process.ExitCode -or (Test-Path "$target\Luma.exe")) { throw 'Uninstall failed' }

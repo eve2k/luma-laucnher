@@ -71,6 +71,10 @@ function controller() {
       if (step) choices[(choices.indexOf(document.activeElement)+step+choices.length)%choices.length].focus()
       if (pressed(1)) $('#leave').close('cancel')
       else if (pressed(0)) document.activeElement.click()
+    } else if (updateDialog.open) {
+      if ([12,13,14,15].some(pressed)) moveUpdate()
+      if (pressed(1)) updateDialog.close()
+      else if (pressed(0)) document.activeElement.click()
     } else if (pressed(1)) {
       if ($('dialog[open]')) $('dialog[open]').close()
       else if ($('#menu').matches(':popover-open')) $('#menuBack').hidden ? $('#menu').hidePopover() : $('#menuBack').click()

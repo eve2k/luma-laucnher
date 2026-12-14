@@ -30,6 +30,15 @@
 
 #controls table { width:100%; border-collapse:collapse; font-size:15px; text-align:left }
 #controls th { color:var(--lime); font-weight:600 }
+#about:not([hidden]) ~ .autosave { display:none }
+.about-brand,.about-row { display:flex; align-items:center; gap:20px; padding:16px 18px }
+.about-brand { padding:24px; border-radius:16px; background:linear-gradient(115deg,#483044,#252735 80%) }
+.about-brand svg { width:60px; height:54px; color:#ffd7d1; filter:drop-shadow(0 6px 16px #fb829655) }
+.about-brand strong { font-size:23px; letter-spacing:4px }
+#preferences .about-brand small { color:#ded5df }
+.about-row { justify-content:space-between; border-bottom:1px solid #ffffff12 }
+#preferences #aboutUpdates { color:var(--lime) }
+#preferences #about>small { margin:16px 18px 0; font-size:13px }
 #controls :is(td,th) { padding:11px 8px; border-bottom:1px solid #ffffff12 }
 .autosave { display:flex; align-items:center; gap:7px; padding-top:14px; margin-top:auto; font-size:13px }
 .autosave i,.autosave svg { width:16px; height:16px; color:var(--lime) }

@@ -1,6 +1,11 @@
 const leave = $('#leave')
 leave.onclose = ()=>api.closeChoice(leave.returnValue,$('#rememberClose').checked)
 api.onRefresh(data=>{
+  if (data?.update) return renderUpdate(data.update)
+  if (data?.offer) {
+    if (!$('dialog[open]')) showUpdate(data.offer)
+    return
+  }
   if (data?.askClose) {
     if (!leave.open) {
       leave.returnValue = 'cancel'

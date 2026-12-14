@@ -14,6 +14,7 @@
   <script src="scripts/library.js" defer></script>
   <script src="scripts/actions.js" defer></script>
   <script src="scripts/settings.js" defer></script>
+  <script src="scripts/update.js" defer></script>
   <script src="scripts/scanner.js" defer></script>
   <script src="scripts/navigation.js" defer></script>
   <script src="scripts/startup.js" defer></script>
@@ -118,6 +119,7 @@
         <button data-panel="audio"><i data-icon="speaker"></i><span data-text="audio"></span></button>
         <button data-panel="library"><i data-icon="library"></i><span data-text="library"></span></button>
         <button data-panel="controls"><i data-icon="pad"></i><span data-text="controls"></span></button>
+        <button data-panel="about"><i data-icon="info"></i><span data-text="about"></span></button>
       </aside>
       <div class="settings-body">
         <div class="settings-heading"><h2 id="panelTitle" data-text="general"></h2><button id="close" data-label="close">×</button></div>
@@ -167,8 +169,40 @@
             </tbody>
           </table>
         </section>
+        <section id="about" hidden>
+          <div class="about-brand">
+            <svg viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 29 14 3h8L8 29zm13 0L26 5l4 8-5 9h10l-4 7Z"/></svg>
+            <div><strong>LUMA</strong><small data-text="aboutHint"></small></div>
+          </div>
+          <div class="about-row">
+            <span><b id="aboutVersion"></b><small>Windows · x64</small></span>
+            <button id="aboutUpdates" data-text="updates"></button>
+          </div>
+          <div class="about-row">
+            <span><b>eve2k</b><small data-text="aboutDeveloper"></small></span>
+            <button id="projectLink">GitHub ↗</button>
+          </div>
+          <small data-text="aboutSounds"></small>
+        </section>
         <div class="autosave"><i data-icon="check"></i><span data-text="autosave"></span></div>
       </div>
+    </div>
+  </dialog>
+  <dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateDetail">
+    <div class="update-brand">
+      <svg viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 29 14 3h8L8 29zm13 0L26 5l4 8-5 9h10l-4 7Z"/></svg>
+      LUMA
+      <button class="dismiss" data-label="close"><i data-icon="cross"></i></button>
+    </div>
+    <h2 id="updateTitle" role="status"></h2>
+    <p id="updateDetail"></p>
+    <div class="update-meta">
+      <span id="updateFrom"></span><b id="updateTo"></b><span id="updateSize"></span>
+    </div>
+    <progress id="updateProgress" aria-labelledby="updateTitle" hidden></progress>
+    <div class="update-actions">
+      <button id="updateLater"></button>
+      <button id="updateAction" autofocus></button>
     </div>
   </dialog>
   <dialog id="leave" aria-labelledby="leaveTitle">

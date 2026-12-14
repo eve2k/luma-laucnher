@@ -255,7 +255,7 @@ ipcMain.handle('scan',async (_,mode,options={})=>{
 })
 
 async function play(game,resume=false) {
-  if (session) return false
+  if (session || installing) return false
   const current = {game,base:game.playMs||0,started:0,automation:new AbortController()}
   session = current
   pauseDiscovery()
@@ -314,6 +314,7 @@ function saveTime({game,base,started},elapsed) {
 }
 app.on('before-quit',()=>{
   quitting = true
+  updater('cancel')
   monitor?.close()
   preview?.controller.abort()
   session?.automation.abort()
@@ -450,39 +451,32 @@ ipcMain.handle('game', async (_, action, id, value) => {
 let tray, autoReturn, quitting, prompting, sleepTimer, windowState
 const text = (vi,en)=>prefs.language==='vi' ? vi : en
 const icon = path.join(__dirname,'../../assets/branding/icon.ico')
-let checking, announced
-async function checkUpdates(manual=false) {
-  if (checking || prompting || win.isDestroyed()) return
-  if (!manual && (session || prefs.welcome || !win.isVisible() || win.isMinimized())) return
-  checking = true
-  const owner = win
-  try {
-    const update = await require('./services/updater.cjs')(app.getVersion())
-    if (owner.isDestroyed() || prompting || quitting || (!manual && (session || !owner.isFocused()))) return
-    if (!update) {
-      if (manual) await dialog.showMessageBox(owner,{message:text('Bạn đang dùng bản Luma mới nhất.','Luma is up to date.')})
-      return
-    }
-    if (!manual && announced===update.version) return
-    announced = update.version
-    const {response} = await dialog.showMessageBox(owner,{
-      title:'Luma',type:'info',message:text(`Đã có Luma ${update.version}`,`Luma ${update.version} is available`),
-      detail:text('Tải bộ cài từ GitHub, thoát Luma rồi chạy bộ cài để cập nhật. Thư viện của bạn sẽ được giữ lại.',
-        'Download from GitHub, exit Luma and run the installer. Your library will be kept.'),
-      buttons:[text('Tải bản cập nhật','Download update'),text('Để sau','Later')],cancelId:1
-    })
-    if (response===0) await shell.openExternal(update.url)
-  } catch {
-    if (manual && !owner.isDestroyed()) await dialog.showMessageBox(owner,{
-      message:text('Không thể kiểm tra cập nhật. Hãy thử lại sau.','Could not check for updates. Try again later.')})
-  } finally { checking = false }
-}
-ipcMain.handle('updates',()=>checkUpdates(true))
-let nextCheck = 0
-function autoCheck() {
+let announced, installing, nextCheck = 0
+const updater = require('./services/updater.cjs')({
+  current:app.getVersion(),profile:app.getPath('userData'),
+  send:update=>notify({update}),
+  busy:()=>!!session || quitting || prompting,
+  restart:async (file,install)=>{
+    if (!app.isPackaged) throw Error('Installation requires a packaged build')
+    installing = true
+    try { await install(file) }
+    catch (error) { installing=false; throw error }
+    app.quit()
+  }
+})
+ipcMain.handle('project',()=>shell.openExternal('https://github.com/eve2k/luma-laucnher'))
+ipcMain.handle('updates',(event,action='check')=>{
+  if (win.isDestroyed() || event.sender!==win.webContents || event.senderFrame!==win.webContents.mainFrame) return
+  return updater(action)
+})
+async function autoCheck() {
   if (!app.isPackaged || Date.now()<nextCheck || prefs.welcome || session || win.isDestroyed() || !win.isFocused()) return
   nextCheck = Date.now()+6*3600000
-  checkUpdates()
+  const update = await updater('check')
+  if (!['available','ready'].includes(update.phase) || announced===update.version ||
+      session || prompting || quitting || win.isDestroyed() || !win.isFocused()) return
+  announced = update.version
+  notify({offer:update})
 }
 function toTray(automatic) {
   if (quitting || win.isDestroyed()) return

@@ -20,7 +20,7 @@ Images are cached per Windows user under `%APPDATA%\Luma\art`. Optional: set `ST
 
 Closing the window lets you minimize to the Windows system tray or exit. Check **Don’t ask again** to remember your choice. Change it in **Settings → General → When closing Luma**. Click the tray icon to reopen, or right-click it to exit. When a launched game starts, Luma releases the library window and continues tracking playtime. The library reopens automatically after play unless you explicitly sent it to the tray.
 
-Installed builds check GitHub Releases for newer stable installers when active, at most once every six hours. **Settings → General → Check for updates** also checks on demand. Choose **Download update**, exit Luma and run the downloaded installer to update in place.
+Installed builds check GitHub Releases for newer stable installers when active, at most once every six hours. **Settings → About** shows the installed version, developer, credits and GitHub link. Choose **Check for updates** in About or General to check on demand. Starting with 0.1.5, choose **Download update** and then **Install and restart** when you’re done playing. You can hide the download and reopen it from Settings. Luma streams the installer to `%APPDATA%\Luma\updates`, checks the GitHub asset’s SHA-256 digest after download and again before installation, and keeps your library and preferences.
 
 ## Project layout
 
@@ -47,7 +47,7 @@ npm run preview:update
 npm run build
 ```
 
-`npm run preview:update` opens the real update dialog using a simulated next version and a temporary profile. Use `npm run preview:update -- --en` for English. Download prints the URL without fetching an installer.
+`npm run preview:update` opens the real update dialog using a simulated next version and a temporary profile. Use `npm run preview:update -- --en` for English. The download uses locally generated test bytes. Install closes the preview without running an installer.
 
 The build produces an NSIS installer in `dist/`. GitHub Actions tests the UI, builds the installer and checks installation and removal on pull requests and pushes to `main`. To publish a release, push a tag matching `package.json`, e.g. `v0.1.0`. Releases include the installer and SHA-256 checksum.
 

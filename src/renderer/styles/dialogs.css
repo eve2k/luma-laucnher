@@ -1,5 +1,21 @@
 dialog { padding:25px }
 dialog::backdrop { background:#02061299; backdrop-filter:blur(7px) }
+#updateDialog { width:min(474px,90vw); padding:26px 30px 30px; border-radius:24px; background:radial-gradient(ellipse at 0 0,#513348,transparent 65%),#151b26 }
+#updateDialog[open] { animation:enter .2s ease-out }
+#updateDialog button { margin:0 }
+.update-brand,.update-meta,.update-actions { display:flex; align-items:center; gap:12px }
+.update-brand { color:#ffd7d1; font-weight:800; letter-spacing:3px }
+.update-brand>svg { width:36px; height:32px; filter:drop-shadow(0 4px 12px #fb829666) }
+#updateDialog .dismiss { margin-left:auto }
+#updateTitle { font-size:26px; letter-spacing:-.7px; margin:22px 0 8px }
+#updateDetail { color:#c2c6d1; line-height:1.5; margin:0 0 20px; text-wrap:pretty }
+.update-meta { font-size:14px; font-variant-numeric:tabular-nums; color:#bdc4d1; gap:8px }
+#updateTo { color:var(--lime) }
+#updateSize { margin-left:auto }
+#updateProgress { display:block; width:100%; height:10px; margin-top:12px; accent-color:var(--lime) }
+.update-actions { justify-content:flex-end; margin-top:26px }
+#updateAction { background:#ffd7d1; color:#27171f }
+#updateAction:hover { background:#ffeae7 }
 dialog input { display:block; background:#0004; padding:12px; margin:20px 0; width:350px; border-radius:9px }
 dialog button { display:inline-flex; margin-right:12px }
 #confirm { padding:0; width:min(438px,90vw); background:#151b26; border-radius:24px; box-shadow:0 32px 100px #000a; overflow:hidden }

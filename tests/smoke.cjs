@@ -1,4 +1,4 @@
-const {app,dialog,shell} = require('electron')
+const {app} = require('electron')
 const {once} = require('node:events')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -61,16 +61,7 @@ app.once('browser-window-created',(_,win)=>{
       assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'settings.json'))).sound,false)
       console.log('First launch, settings, Classic playback and mute passed')
       await require('./artwork.cjs')(page,profile,root)
-      const fetch = global.fetch
-      global.fetch = async ()=>({ok:true,json:async()=>({
-        tag_name:'v99.1.10',assets:[{name:'Luma-Setup-99.1.10-x64.exe',state:'uploaded'}]
-      })})
-      let url
-      shell.openExternal = async value=>{url=value}
-      dialog.showMessageBox = async ()=>({response:0})
-      await page.executeJavaScript('api.updates()')
-      global.fetch = fetch
-      assert.equal(url,'https://github.com/eve2k/luma-laucnher/releases/download/v99.1.10/Luma-Setup-99.1.10-x64.exe')
+      await require('./updates.cjs')(page,profile,root)
       win.close()
       await page.executeJavaScript(`(async()=>{
         if (!leave.open) await new Promise(resolve=>leave.addEventListener('toggle',resolve,{once:true}))
