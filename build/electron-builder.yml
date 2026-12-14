@@ -1,0 +1,21 @@
+appId: io.github.eve2k.luma
+files:
+  - src/**/*
+  - assets/artwork/**/*
+  - assets/sounds/**/*
+  - assets/branding/icon.ico
+win:
+  icon: assets/branding/icon.ico
+  target: nsis
+nsis:
+  include: build/installer.nsh
+  artifactName: Luma-Setup-${version}-x64.exe
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  installerIcon: assets/branding/icon.ico
+  uninstallerIcon: assets/branding/icon.ico

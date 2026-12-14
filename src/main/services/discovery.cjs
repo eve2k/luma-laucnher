@@ -1,8 +1,11 @@
-const fs = require('node:fs/promises')
+const {key,entries} = require('./files.cjs')
 const path = require('node:path')
 const exec = require('node:util').promisify(require('node:child_process').execFile)
 const {randomUUID} = require('node:crypto')
-const {matchGame} = require('./discord.cjs')
+const {matchGame} = require('../providers/discord.cjs')
+const {steam} = require('../providers/steam.cjs')
+const epic = require('../providers/epic.cjs')
+const {silverFolders} = require('../providers/silver-palace.cjs')
 const system = path.join(process.env.SystemRoot, 'System32')
 const known = [
   ['SilverPalaceClient.exe','Silver Palace'],
@@ -22,55 +25,11 @@ function identify(file) {
   const [,title,cover,logo,hoyo] = match
   return {title, cover, logo, hoyo, file}
 }
-const key = file => path.resolve(file).toLowerCase()
-const read = file => fs.readFile(file,'utf8').catch(() => '')
-const entries = dir => fs.readdir(dir,{withFileTypes:true}).catch(() => [])
 async function registry(branch,...args) {
   try {
     const {stdout} = await exec(path.join(system,'reg.exe'),['query',branch,...args],{windowsHide:true})
     return Array.from(stdout.matchAll(/REG_SZ\s+([A-Za-z]:[\\/].+)/g), m => m[1].trim())
   } catch { return [] }
-}
-async function steamLibraries(root) {
-  const folders = await read(path.join(root,'steamapps','libraryfolders.vdf'))
-  const libraries = new Set([root])
-  for (const [,dir] of folders.matchAll(/"path"\s+"([^"]+)"/gi)) libraries.add(path.normalize(dir))
-  return [...libraries].map(library=>path.join(library,'steamapps'))
-}
-async function steamManifest(apps,name) {
-  const id = /^appmanifest_(\d+)\.acf$/i.exec(name)?.[1]
-  if (!id || id === '228980') return
-  const data = await read(path.join(apps,name))
-  const value = field => new RegExp(`"${field}"\\s+"([^"]+)"`,'i').exec(data)?.[1]
-  const title = value('name'), dir = value('installdir')
-  if (!title || !dir || path.basename(dir)!==dir || dir==='..' || !(Number(value('StateFlags')) & 4)) return
-  const file = path.join(apps,'common',dir)
-  if ((await fs.stat(file).catch(()=>null))?.isDirectory()) return {title,file,steam:id}
-}
-async function steam(root) {
-  const found = []
-  for (const apps of await steamLibraries(root)) {
-    for (const entry of await entries(apps)) {
-      const game = await steamManifest(apps,entry.name)
-      if (game) found.push(game)
-    }
-  }
-  return found
-}
-async function epic(dir,only) {
-  const found = []
-  for (const entry of only ? [{name:only}] : await entries(dir)) {
-    if (!entry.name.endsWith('.item')) continue
-    try {
-      const m = JSON.parse(await read(path.join(dir,entry.name)))
-      if (m.bIsIncompleteInstall || m.bIsApplication === false || !m.DisplayName ||
-          !m.InstallLocation || !/\.exe$/i.test(m.LaunchExecutable)) continue
-      const file = path.resolve(m.InstallLocation,m.LaunchExecutable)
-      if (!key(file).startsWith(key(m.InstallLocation)+'\\')) continue
-      if ((await fs.stat(file)).isFile()) found.push({file,title:m.DisplayName,epic:m.AppName})
-    } catch { /* Incomplete launcher manifests are common during updates. */ }
-  }
-  return found
 }
 const auxiliary = /unins|crash|redist|setup|helper|installer|reporter|anticheat|prereq|updater|dedicatedserver|launcher|dxweb|benchmark|configurator|patcher|^install|^vc_redist|^unitybug|^eac_|^ue4editor|^python|^(?:update|oalinst|dotnet)\.exe$/i
 const skip = /^(?:windows|windowsapps|system volume information|\$.*|recovery|programdata|appdata|node_modules|\.git|logs|cache|temp|_?commonredist|redist|engine|.*_Data|__pycache__|directx|easyanticheat|vcredist)$/i
@@ -143,15 +102,6 @@ async function folders(roots,detectEngine=false,options={}) {
   }
   return found
 }
-async function silverFolders() {
-  const binding = await read(path.join(process.env.APPDATA,'SilverPalaceLauncherGlobal','game_install_binding.conf.dat'))
-  // The launcher appends a checksum after the JSON line.
-  try {
-    const rows = JSON.parse(binding.split(/\r?\n/,1)[0])
-    return rows.map(row=>row.SilverPalacerPath || row.SilverPalacePath)
-      .filter(dir=>typeof dir==='string' && /^[a-z]:[\\/]/i.test(dir))
-  } catch { return [] }
-}
 async function locations() {
   const [steamPath,hoyo] = await Promise.all([
     registry('HKCU\\Software\\Valve\\Steam','/v','SteamPath'),
@@ -199,4 +149,4 @@ function merge(current, found, ignored) {
   }
   return next
 }
-module.exports = {discover,merge,identify,key,steam,epic,folders,drives,locations,steamLibraries,steamManifest}
+module.exports = {discover,merge,identify,folders,drives,locations}

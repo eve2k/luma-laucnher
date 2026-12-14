@@ -5,12 +5,13 @@ const { randomUUID } = require('node:crypto')
 app.setAppUserModelId('io.github.eve2k.luma')
 app.disableHardwareAcceleration()
 
-const {discover,merge,identify,key,folders,drives,locations} = require('./discover.cjs')
-const watchInstalls = require('./discovery-watch.cjs')
-const getCatalog = require('./discord.cjs').catalog(app.getPath('userData'))
-const {loadArt,storeImage,discardImage} = require('./media.cjs')
-const {launch,track,stop,running,gameWindow,launchInfo,validTargets} = require('./play.cjs')
-const {uninstallPlan} = require('./uninstall.cjs')
+const {discover,merge,identify,folders,drives,locations} = require('./services/discovery.cjs')
+const {key} = require('./services/files.cjs')
+const watchInstalls = require('./services/watcher.cjs')
+const getCatalog = require('./providers/discord.cjs').catalog(app.getPath('userData'))
+const {loadArt,storeImage,discardImage,artURL} = require('./services/artwork.cjs')
+const {launch,track,stop,running,gameWindow,launchInfo,validTargets} = require('./services/playtime.cjs')
+const {uninstallPlan} = require('./services/uninstall.cjs')
 const {pathToFileURL,fileURLToPath} = require('node:url')
 const settings = path.join(app.getPath('userData'),'settings.json')
 const store = path.join(app.getPath('userData'), 'games.json')
@@ -69,6 +70,7 @@ function restoreGame(record) {
 function list() {
   return games.map(game => ({
     ...game, ...launchInfo(game), badge:game.badge || game.localIcon, installed:fs.existsSync(game.file),
+    cover:artURL(game.cover),hero:artURL(game.hero),logo:artURL(game.logo),
     playing:session?.game.id === game.id,
     started:session?.game.id === game.id ? session.started : 0,
     playMs:session?.game.id === game.id ? session.base : game.playMs
@@ -145,6 +147,10 @@ async function drainImages() {
     }
   } finally { loadingImages = false }
 }
+ipcMain.handle('translations',()=>({
+  en:require('../renderer/locales/en.json'),
+  vi:require('../renderer/locales/vi.json')
+}))
 ipcMain.handle('settings',(_,name,value)=>{
   if (name==='closeMode' && ['ask','tray','exit'].includes(value)) {
     prefs.closeMode = value
@@ -439,7 +445,7 @@ ipcMain.handle('game', async (_, action, id, value) => {
 
 let tray, autoReturn, quitting, prompting, sleepTimer, windowState
 const text = (vi,en)=>prefs.language==='vi' ? vi : en
-const icon = path.join(__dirname,'build','icon.ico')
+const icon = path.join(__dirname,'../../assets/branding/icon.ico')
 let checking, announced
 async function checkUpdates(manual=false) {
   if (checking || prompting || win.isDestroyed()) return
@@ -447,7 +453,7 @@ async function checkUpdates(manual=false) {
   checking = true
   const owner = win
   try {
-    const update = await require('./updates.cjs')(app.getVersion())
+    const update = await require('./services/updater.cjs')(app.getVersion())
     if (owner.isDestroyed() || prompting || quitting || (!manual && (session || !owner.isFocused()))) return
     if (!update) {
       if (manual) await dialog.showMessageBox(owner,{message:text('Bạn đang dùng bản Luma mới nhất.','Luma is up to date.')})
@@ -548,7 +554,7 @@ function showLibrary() {
   win.on('restore',()=>notify({minimized:false}))
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
   win.webContents.on('will-navigate', e => e.preventDefault())
-  win.loadFile(path.join(__dirname,'index.html'))
+  win.loadFile(path.join(__dirname,'../renderer/index.html'))
   drainImages()
 }
 app.on('window-all-closed',()=>{ if (!tray) app.quit() })

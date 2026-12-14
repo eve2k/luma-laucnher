@@ -1,4 +1,7 @@
 const path = require('node:path')
+const fs = require('node:fs')
+const {pathToFileURL} = require('node:url')
+const {read} = require('../services/files.cjs')
 const exec = require('node:util').promisify(require('node:child_process').execFile)
 
 // Only invoke the ready state of this launcher's shared Start/Update button.
@@ -44,4 +47,32 @@ async function silverStart(target,signal,probe=false) {
     })
   return stdout.trim()==='ready'
 }
-module.exports = silverStart
+
+async function silverFolders() {
+  const binding = await read(path.join(process.env.APPDATA,'SilverPalaceLauncherGlobal','game_install_binding.conf.dat'))
+  // The launcher appends a checksum after the JSON line.
+  try {
+    const rows = JSON.parse(binding.split(/\r?\n/,1)[0])
+    return rows.map(row=>row.SilverPalacerPath || row.SilverPalacePath)
+      .filter(dir=>typeof dir==='string' && /^[a-z]:[\\/]/i.test(dir))
+  } catch { return [] }
+}
+
+async function silverArt(game,dir) {
+  const root = path.join(process.env.APPDATA,'SilverPalaceLauncherGlobal','template','localization')
+  for (const locale of ['en_US','zh_CN']) {
+    const folder = path.join(root,locale,'assets')
+    const files = await fs.promises.readdir(folder,{withFileTypes:true}).catch(()=>[])
+    const image = files.find(f=>f.isFile() && /(?:2560x1440|1920x1080).*\.(?:jpe?g|webp|png)$/i.test(f.name))
+    if (!image) continue
+    const source = path.join(folder,image.name)
+    if ((await fs.promises.stat(source)).size>12000000) continue
+    const file = path.join(dir,`${game.id}-silver${path.extname(image.name)}`)
+    await fs.promises.mkdir(dir,{recursive:true})
+    await fs.promises.copyFile(source,file)
+    const url = pathToFileURL(file).href
+    return {cover:url,hero:url}
+  }
+}
+
+module.exports = {silverStart,silverFolders,silverArt}

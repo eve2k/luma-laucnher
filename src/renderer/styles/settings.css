@@ -1,0 +1,35 @@
+#preferences { width:min(810px,94vw); padding:0; border-radius:24px; background:#161c27; overflow:hidden }
+#preferences[open] { animation:enter .23s ease-out }
+.settings-shell { display:grid; grid-template-columns:206px 1fr; min-height:450px }
+#preferences aside { background:#101620; padding:30px 16px; border-right:1px solid #ffffff10 }
+#settingsTitle { margin:0 14px 29px; font-size:24px }
+#preferences button { margin:0; font-size:15px; border-radius:12px }
+#preferences aside button { width:100%; height:46px; margin:0 0 6px; padding:0 14px; gap:13px; justify-content:start; color:#b0bbcb; box-shadow:none; background:none }
+#preferences aside button:hover { background:#ffffff0b }
+#preferences aside button[aria-pressed=true] { color:var(--lime); background:color-mix(in srgb,var(--lime) 12%,transparent) }
+.settings-body { display:flex; flex-direction:column; padding:28px 30px 22px; min-width:0; max-height:87vh; overflow:auto }
+.settings-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px }
+#preferences #close { font:24px/1 "Segoe UI"; padding:0; height:34px; width:34px; border-radius:50% }
+#preferences section { animation:enter .21s ease-out }
+#preferences label { cursor:pointer; padding:16px 18px; height:auto; min-height:82px; margin-bottom:10px; background:#ffffff06; box-shadow:inset 0 0 0 1px #ffffff0e; border-radius:14px; color:white; width:100%; justify-content:space-between; gap:18px; font-size:16px }
+#preferences label:hover { background:#ffffff0b }
+#preferences #audio label { min-height:56px; padding:12px 16px }
+#preferences #previewSound { display:flex; margin:16px 0; color:var(--lime) }
+#preferences b { font-weight:600 }
+#preferences small,.autosave { display:block; margin-top:4px; color:#acb8c9; font:400 14px/1.4 "Segoe UI" }
+#language,#setupLanguage,#closeMode { padding:9px 12px; border-radius:10px; font:600 14px "Segoe UI"; min-width:124px }
+
+:is(#preferences,#welcome) input[role=switch] { cursor:pointer; appearance:none; flex:none; width:44px; height:25px; padding:3px; margin:0; border-radius:20px; background:#4c5665; transition:background .2s }
+:is(#preferences,#welcome) input[role=switch]::before { content:""; display:block; width:19px; height:19px; border-radius:100%; background:#fff; transition:transform .2s }
+:is(#preferences,#welcome) input[role=switch]:checked { background:var(--lime) }
+:is(#preferences,#welcome) input[role=switch]:checked::before { transform:translateX(19px); background:#101620 }
+.scan-actions { display:grid; margin:14px 0; gap:8px }
+.scan-actions button { height:auto; min-height:64px; padding:10px 18px; gap:16px; text-align:left; justify-content:start; background:#ffffff09 }
+.scan-actions button:hover { background:#ffffff14 }
+.scan-actions i { color:var(--lime) }
+
+#controls table { width:100%; border-collapse:collapse; font-size:15px; text-align:left }
+#controls th { color:var(--lime); font-weight:600 }
+#controls :is(td,th) { padding:11px 8px; border-bottom:1px solid #ffffff12 }
+.autosave { display:flex; align-items:center; gap:7px; padding-top:14px; margin-top:auto; font-size:13px }
+.autosave i,.autosave svg { width:16px; height:16px; color:var(--lime) }

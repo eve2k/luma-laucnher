@@ -1,6 +1,7 @@
 const {contextBridge, ipcRenderer} = require('electron')
 contextBridge.exposeInMainWorld('library', {
   list: () => ipcRenderer.invoke('list'),
+  translations: () => ipcRenderer.invoke('translations'),
   updates: () => ipcRenderer.invoke('updates'),
   closeChoice: (action,remember) => ipcRenderer.send('close-choice',action,remember),
   settings: (key,value) => ipcRenderer.invoke('settings',key,value),

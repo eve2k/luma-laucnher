@@ -1,6 +1,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const {key,folders,steamLibraries,steamManifest,epic} = require('./discover.cjs')
+const {key} = require('./files.cjs')
+const {folders} = require('./discovery.cjs')
+const {steamLibraries,steamManifest} = require('../providers/steam.cjs')
+const epic = require('../providers/epic.cjs')
 
 // Non-recursive Windows notifications only. No periodic scan or idle timer.
 function watchInstalls({locations,roots,index,add}) {

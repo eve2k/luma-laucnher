@@ -3,33 +3,30 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const {randomUUID} = require('node:crypto')
+const {steamArt} = require('../providers/steam.cjs')
+const {silverArt} = require('../providers/silver-palace.cjs')
+const hoyoArt = require('../providers/hoyoplay.cjs')
 const dir = path.join(app.getPath('userData'),'art')
+// Saved libraries refer to built-in images by their original filenames.
+const bundled = new Map([
+  ['Zenless.jpg','zenless-zone-zero/cover.jpg'],
+  ['Zenless.png','zenless-zone-zero/logo.png'],
+  ['Teyvat.jpg','genshin-impact/cover.jpg'],
+  ['Teyvat.png','genshin-impact/logo.png'],
+  ['Azur.jpg','azur-promilia/cover.jpg']
+])
+function artURL(value) {
+  const file = bundled.get(value)
+  return file ? pathToFileURL(path.join(__dirname,'../../../assets/artwork',file)).href : value
+}
 const normalize = title => title.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const fetchData = url => fetch(url,{signal:AbortSignal.timeout(8500)})
 async function sources(game) {
   if (game.hoyo) {
-    const result = await (await fetchData('https://sg-hyp-api.hoyoverse.com/hyp/hyp-connect/api/getGames?launcher_id=VYTpXlbWo8&language=en-us')).json()
-    const display = result.data.games.find(g => g.biz === game.hoyo || normalize(g.display.name)===normalize(game.title))?.display
-    if (display) return {cover:display.thumbnail?.url,hero:display.background?.url,logo:display.logo?.url}
+    const images = await hoyoArt(game,fetchData,normalize)
+    if (images) return images
   }
-  let id = game.steam
-  if (!id) {
-    const url = 'https://store.steampowered.com/api/storesearch/?l=english&cc=us&term='
-    const title = game.title.replace(/[_-]+/g,' ').replace(/\s+(?:win64 shipping|x64|launcher)$/i,'').trim()
-    const results = await (await fetchData(url+encodeURIComponent(title))).json()
-    id = results.items?.find(item => item.type==='app' && normalize(item.name) === normalize(title))?.id
-  }
-  if (!/^\d+$/.test(id)) return {}
-  const cdn = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/`
-  const query = {ids:[{appid:Number(id)}],context:{language:'english',country_code:'US'},data_request:{include_assets:true}}
-  let assets
-  try {
-    const url = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json='
-    const result = await (await fetchData(url+encodeURIComponent(JSON.stringify(query)))).json()
-    assets = result.response.store_items.find(item=>String(item.id)===String(id))?.assets
-  } catch { /* Older titles still have fixed image paths. */ }
-  return {cover:cdn+(assets?.header_2x || assets?.header || 'header.jpg'),
-    hero:cdn+(assets?.library_hero || assets?.main_capsule || 'library_hero.jpg'),logo:cdn+'logo.png'}
+  return steamArt(game,fetchData,normalize)
 }
 async function download(url,game,kind) {
   if (!/^https:\/\/(?:[\w.-]+\.)?(?:hoyoverse\.com|steamstatic\.com|discordapp\.com)\//i.test(url)) return
@@ -55,25 +52,9 @@ async function download(url,game,kind) {
   await fs.promises.writeFile(file,data)
   return pathToFileURL(file).href
 }
-async function silverArt(game) {
-  const root = path.join(process.env.APPDATA,'SilverPalaceLauncherGlobal','template','localization')
-  for (const locale of ['en_US','zh_CN']) {
-    const folder = path.join(root,locale,'assets')
-    const files = await fs.promises.readdir(folder,{withFileTypes:true}).catch(()=>[])
-    const image = files.find(f=>f.isFile() && /(?:2560x1440|1920x1080).*\.(?:jpe?g|webp|png)$/i.test(f.name))
-    if (!image) continue
-    const source = path.join(folder,image.name)
-    if ((await fs.promises.stat(source)).size>12000000) continue
-    const file = path.join(dir,`${game.id}-silver${path.extname(image.name)}`)
-    await fs.promises.mkdir(dir,{recursive:true})
-    await fs.promises.copyFile(source,file)
-    const url = pathToFileURL(file).href
-    return {cover:url,hero:url}
-  }
-}
 async function loadArt(game,discordImage) {
   if (path.basename(game.file).toLowerCase()==='silverpalaceclient.exe' && /^[a-f0-9-]{36}$/i.test(game.id)) {
-    const local = await silverArt(game).catch(()=>null)
+    const local = await silverArt(game,dir).catch(()=>null)
     if (local) return local
   }
   const urls = await sources(game).catch(()=>({}))
@@ -124,4 +105,4 @@ function discardImage(url) {
   if (/^[\da-f-]{36}\.(png|jpg|gif|webp|avif)$/.test(name))
     fs.promises.unlink(path.join(uploads,name)).catch(()=>{})
 }
-module.exports = {loadArt,storeImage,discardImage}
+module.exports = {loadArt,storeImage,discardImage,artURL}

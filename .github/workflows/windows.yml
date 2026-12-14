@@ -27,7 +27,7 @@ jobs:
       - name: Check scripts and version
         shell: pwsh
         run: |
-          foreach ($file in Get-ChildItem *.js,*.cjs) {
+          foreach ($file in Get-ChildItem -Path src,tests,tools -Recurse -File -Include *.js,*.cjs) {
             node --check $file.FullName
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
@@ -37,6 +37,8 @@ jobs:
           }
       - run: npm test
       - run: npm run build
+      - name: Verify packaged UI and assets
+        run: npm test -- dist/win-unpacked/resources/app.asar
       - name: Verify installation and removal
         shell: pwsh
         run: |

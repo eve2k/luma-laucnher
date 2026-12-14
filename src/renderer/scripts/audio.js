@@ -33,7 +33,7 @@ function cue(name,preview=false) {
     lastTick = now
   }
   player ||= new Audio()
-  const src = `sounds/classic/${name==='notice'?'confirmation':name}_001.ogg`
+  const src = `../../assets/sounds/classic/${name==='notice'?'confirmation':name}_001.ogg`
   if (player.getAttribute('src')!==src) player.src = src
   else player.currentTime = 0
   player.volume = level * .15

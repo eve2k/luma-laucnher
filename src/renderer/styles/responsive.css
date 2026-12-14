@@ -1,0 +1,7 @@
+.still *, .still *::after { animation:none!important; transition:none!important }
+.paused * { animation-play-state:paused!important }
+@media(max-width:1000px) {
+  header { gap:8px; font-size:14px; padding-top:42px }
+  nav { gap:14px; margin-left:1vw }
+  #add { padding:0 12px }
+}

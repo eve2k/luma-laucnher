@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {spawn} = require('node:child_process')
 const exec = require('node:util').promisify(require('node:child_process').execFile)
-const {identify} = require('./discover.cjs')
+const {identify} = require('./discovery.cjs')
 
 async function uninstallPlan(game) {
   if (/^\d+$/.test(game.steam)) {

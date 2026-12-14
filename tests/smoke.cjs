@@ -23,6 +23,9 @@ app.once('browser-window-created',(_,win)=>{
       const result = await page.executeJavaScript(`(async()=>{
         if (!welcome.open) await new Promise(resolve=>welcome.addEventListener('toggle',resolve,{once:true}))
         if (!$('#setupIntro').checkVisibility()) throw Error('Welcome page missing')
+        if ($('#introTitle').textContent!=='Chào mừng đến với Luma') throw Error('Vietnamese missing')
+        await configure('language','en')
+        if ($('#introTitle').textContent!=='Welcome to Luma') throw Error('English missing')
         $('#setupStart').click()
         $('#setupNext').click()
         if (!$('#setupLibrary').checkVisibility()) throw Error('Scan choices missing')
@@ -57,6 +60,23 @@ app.once('browser-window-created',(_,win)=>{
       assert.equal(result.welcome,false)
       assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'settings.json'))).sound,false)
       console.log('First launch, settings, Classic playback and mute passed')
+      const executables = ['ZenlessZoneZero.exe','GenshinImpact.exe','AzurPromiliaJP.exe']
+      for (const exe of executables) {
+        dialog.showOpenDialog = async ()=>({filePaths:[path.join(profile,exe)]})
+        await page.executeJavaScript('api.add()')
+      }
+      const images = await page.executeJavaScript(`(async()=>{
+        const entries = await api.list()
+        const urls = entries.flatMap(g=>[g.cover,g.logo]).filter(Boolean)
+        for (const url of urls) {
+          const image = new Image()
+          image.src = url
+          await image.decode()
+        }
+        return urls.length
+      })()`)
+      assert.equal(images,5)
+      console.log('Bundled covers and logos loaded')
       const fetch = global.fetch
       global.fetch = async ()=>({ok:true,json:async()=>({
         tag_name:'v99.1.10',assets:[{name:'Luma-Setup-99.1.10-x64.exe',state:'uploaded'}]
@@ -98,4 +118,6 @@ app.once('browser-window-created',(_,win)=>{
     } catch (error) { fail(error) }
   })
 })
-require('./main.cjs')
+// CI also runs this against the packaged archive to catch missing assets.
+const root = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname,'..')
+require(path.join(root,require(path.join(root,'package.json')).main))

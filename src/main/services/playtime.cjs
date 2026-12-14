@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const exec = require('node:util').promisify(require('node:child_process').execFile)
 const delay = ms => new Promise(resolve=>setTimeout(resolve,ms))
 const system = path.join(process.env.SystemRoot,'System32')
-const silverStart = require('./silver.cjs')
+const {silverStart} = require('../providers/silver-palace.cjs')
 const azurArg = '-start=azurpromilia_launcher'
 function resolveShortcut(file) {
   return /\.lnk$/i.test(file) ? shell.readShortcutLink(file).target : file

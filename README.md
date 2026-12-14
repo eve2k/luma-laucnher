@@ -16,6 +16,19 @@ Closing the window lets you minimize to the Windows system tray or exit. Check *
 
 Installed builds check GitHub Releases for newer stable installers when active, at most once every six hours. **Settings → General → Check for updates** also checks on demand. Choose **Download update**, exit Luma and run the downloaded installer to update in place.
 
+## Project layout
+
+| Directory | Contents |
+| --- | --- |
+| `src/main/` | Electron entry point, preload bridge and Windows integration |
+| `src/main/services/` | Game discovery, file watching, artwork, playtime, updates and uninstall |
+| `src/main/providers/` | Steam, Epic Games, Discord, HoYoPlay and Silver Palace integrations |
+| `src/renderer/` | User interface, styles, scripts and English/Vietnamese translations |
+| `assets/` | Branding, built-in game artwork and sounds |
+| `build/` | Electron Builder configuration and Windows installer customization |
+| `tests/` | Smoke tests using a temporary profile |
+| `tools/` | Development utilities, including the update preview |
+
 ## Development
 
 Windows x64, Node.js 24 and npm:
@@ -24,11 +37,14 @@ Windows x64, Node.js 24 and npm:
 npm ci
 npm start
 npm test
+npm run preview:update
 npm run build
 ```
+
+`npm run preview:update` opens the real update dialog using a simulated next version and a temporary profile. Use `npm run preview:update -- --en` for English. Download prints the URL without fetching an installer.
 
 The build produces an NSIS installer in `dist/`. GitHub Actions tests the UI, builds the installer and checks installation and removal on pull requests and pushes to `main`. To publish a release, push a tag matching `package.json`, e.g. `v0.1.0`. Releases include the installer and SHA-256 checksum.
 
 ## Audio credits
 
-Classic uses 11 Ogg files from [Kenney Interface Sounds 1.0](https://kenney.nl/assets/interface-sounds) via [soundcn](https://github.com/kapishdima/soundcn/tree/7cbfbb3f56e8548b81fb26410bdcea657447d087/assets/kenney_interface-sounds). See the included [CC0 notice](sounds/classic/License.txt).
+Classic uses 11 Ogg files from [Kenney Interface Sounds 1.0](https://kenney.nl/assets/interface-sounds) via [soundcn](https://github.com/kapishdima/soundcn/tree/7cbfbb3f56e8548b81fb26410bdcea657447d087/assets/kenney_interface-sounds). See the included [CC0 notice](assets/sounds/classic/License.txt).
