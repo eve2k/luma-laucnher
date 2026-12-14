@@ -12,7 +12,7 @@ On first launch, choose the interface language and visual mode, then select a sc
 
 Game detection uses launcher manifests, local engine files and a cached copy of Discord's detectable applications list. Scanning works without Discord. Luma looks up missing images by game ID or title using HoYoPlay and Steam, with Discord artwork as a fallback. Custom artwork takes priority.
 
-Closing the window lets you minimize to the Windows system tray or exit. Click the tray icon to reopen, or right-click it to exit. When a launched game starts, Luma releases the library window and continues tracking playtime. The library reopens automatically after play unless you explicitly sent it to the tray.
+Closing the window lets you minimize to the Windows system tray or exit. Check **Don’t ask again** to remember your choice. Change it in **Settings → General → When closing Luma**. Click the tray icon to reopen, or right-click it to exit. When a launched game starts, Luma releases the library window and continues tracking playtime. The library reopens automatically after play unless you explicitly sent it to the tray.
 
 Installed builds check GitHub Releases for newer stable installers when active, at most once every six hours. **Settings → General → Check for updates** also checks on demand. Choose **Download update**, exit Luma and run the downloaded installer to update in place.
 

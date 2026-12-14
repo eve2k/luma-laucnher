@@ -19,6 +19,7 @@ const prefs = {language:'vi',roots:[],ignored:[],sound:false,navSounds:true,acti
   motion:true,logos:true,auto:!firstLaunch,welcome:firstLaunch,
   ...(fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings,'utf8')) : {})}
 prefs.liveDiscovery ??= prefs.auto
+if (!['tray','exit'].includes(prefs.closeMode)) prefs.closeMode = 'ask'
 delete prefs.volume
 const savePrefs = () => fs.writeFileSync(settings,JSON.stringify(prefs))
 let session, scanning
@@ -53,6 +54,10 @@ async function migrateImages() {
 
 function restoreGame(record) {
   const game = {...identify(record.file),...record}
+  if (path.basename(game.file).toLowerCase()==='silverpalaceclient.exe') {
+    if (/^silver\s*palace\s*client$/i.test(game.title)) game.title = 'Silver Palace'
+    delete game.localIcon
+  }
   for (const field of ['cover','hero','logo','badge','localIcon']) {
     const url = game[field]
     if (url?.startsWith('file:') && url.includes(`/${game.id}-`) && !fs.existsSync(fileURLToPath(url)))
@@ -123,7 +128,7 @@ const imageQueue = new Set()
 let loadingImages = false
 function queueImages(entries) {
   for (const g of entries) {
-    if ((!g.cover && !g.hero && !g.badge) || (!g.hero && g.cover?.includes(`/${g.id}-cover.`)))
+    if ((!g.cover && !g.hero && (!g.badge || g.title==='Silver Palace')) || (!g.hero && g.cover?.includes(`/${g.id}-cover.`)))
       imageQueue.add(g.id)
   }
   drainImages()
@@ -141,6 +146,10 @@ async function drainImages() {
   } finally { loadingImages = false }
 }
 ipcMain.handle('settings',(_,name,value)=>{
+  if (name==='closeMode' && ['ask','tray','exit'].includes(value)) {
+    prefs.closeMode = value
+    savePrefs()
+  }
   if (name==='welcome' && prefs.welcome) {
     prefs.welcome = false
     for (const key of ['motion','logos','sound','auto','liveDiscovery']) {
@@ -164,7 +173,7 @@ ipcMain.handle('settings',(_,name,value)=>{
     if (name === 'fullscreen') win.setFullScreen(value)
   }
   return {language:prefs.language,motion:prefs.motion,logos:prefs.logos,sound:prefs.sound,auto:prefs.auto,welcome:prefs.welcome,
-    version:app.getVersion(),navSounds:prefs.navSounds,actionSounds:prefs.actionSounds,noticeSounds:prefs.noticeSounds,
+    version:app.getVersion(),closeMode:prefs.closeMode,navSounds:prefs.navSounds,actionSounds:prefs.actionSounds,noticeSounds:prefs.noticeSounds,
     liveDiscovery:prefs.liveDiscovery,fullscreen:win.isFullScreen(),startup:app.getLoginItemSettings().openAtLogin}
 })
 ipcMain.handle('scan',async (_,mode,options={})=>{
@@ -489,23 +498,27 @@ function scheduleSleep() {
     if (session?.started && !prompting && !win.isDestroyed() && (win.isMinimized() || !win.isFocused())) toTray(true)
   },600)
 }
-async function closeLibrary(event) {
+function closeLibrary(event) {
   if (quitting) return
   event.preventDefault()
-  if (prompting) return
+  if (prefs.closeMode==='exit' || win.webContents.isCrashed() || win.webContents.isLoadingMainFrame()) return app.quit()
+  if (prefs.closeMode==='tray') return toTray(false)
+  if (win.isMinimized()) win.restore()
+  win.focus()
   prompting = true
-  try {
-    const {response} = await dialog.showMessageBox(win,{
-      type:'question',title:'Luma',message:text('Bạn muốn đóng Luma thế nào?','Close Luma?'),
-      detail:text('Thu nhỏ để Luma chạy nền. Bấm biểu tượng Luma ở khay hệ thống để mở lại.',
-        'Minimize to keep Luma running in the background. Click its system tray icon to reopen.'),
-      buttons:[text('Thu nhỏ xuống khay','Minimize to tray'),text('Thoát Luma','Exit Launcher'),text('Hủy','Cancel')],
-      defaultId:0,cancelId:2
-    })
-    if (response===0) toTray(false)
-    if (response===1) app.quit()
-  } finally { prompting = false }
+  notify({askClose:true})
 }
+ipcMain.on('close-choice',(event,action,remember)=>{
+  if (!prompting || win.isDestroyed() || event.sender!==win.webContents) return
+  prompting = false
+  if (!['tray','exit'].includes(action)) return
+  if (remember===true) {
+    prefs.closeMode = action
+    savePrefs()
+  }
+  if (action==='tray') toTray(false)
+  else app.quit()
+})
 function showLibrary() {
   if (quitting || !app.isReady()) return
   if (win && !win.isDestroyed()) {

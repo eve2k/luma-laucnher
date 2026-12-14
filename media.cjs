@@ -55,7 +55,27 @@ async function download(url,game,kind) {
   await fs.promises.writeFile(file,data)
   return pathToFileURL(file).href
 }
+async function silverArt(game) {
+  const root = path.join(process.env.APPDATA,'SilverPalaceLauncherGlobal','template','localization')
+  for (const locale of ['en_US','zh_CN']) {
+    const folder = path.join(root,locale,'assets')
+    const files = await fs.promises.readdir(folder,{withFileTypes:true}).catch(()=>[])
+    const image = files.find(f=>f.isFile() && /(?:2560x1440|1920x1080).*\.(?:jpe?g|webp|png)$/i.test(f.name))
+    if (!image) continue
+    const source = path.join(folder,image.name)
+    if ((await fs.promises.stat(source)).size>12000000) continue
+    const file = path.join(dir,`${game.id}-silver${path.extname(image.name)}`)
+    await fs.promises.mkdir(dir,{recursive:true})
+    await fs.promises.copyFile(source,file)
+    const url = pathToFileURL(file).href
+    return {cover:url,hero:url}
+  }
+}
 async function loadArt(game,discordImage) {
+  if (path.basename(game.file).toLowerCase()==='silverpalaceclient.exe' && /^[a-f0-9-]{36}$/i.test(game.id)) {
+    const local = await silverArt(game).catch(()=>null)
+    if (local) return local
+  }
   const urls = await sources(game).catch(()=>({}))
   const changes = {}
   for (const [kind,url] of Object.entries(urls)) {

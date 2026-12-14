@@ -7,7 +7,7 @@ button,label { gap:9px; border-radius:40px; font-weight:600; justify-content:cen
 button { cursor:pointer; transition:background .22s,transform .22s,color .22s,box-shadow .22s }
 button:hover { background:#ffffff24; transform:translateY(-2px) }
 button:active { transform:scale(.95) }
-button:focus-visible,label:focus-within { outline:2px solid var(--lime); outline-offset:3px }
+button:focus-visible,header label:focus-within,dialog input:focus-visible { outline:2px solid var(--lime); outline-offset:3px }
 button:disabled { opacity:.4; pointer-events:none }
 i,svg { display:block; width:20px; height:20px; flex:none }
 [hidden] { display:none!important }
@@ -181,7 +181,7 @@ footer .row { view-transition-name:toolbar }
 #preferences #previewSound { display:flex; margin:16px 0; color:var(--lime) }
 #preferences b { font-weight:600 }
 #preferences small,.autosave { display:block; margin-top:4px; color:#acb8c9; font:400 14px/1.4 "Segoe UI" }
-#language,#setupLanguage { padding:9px 12px; border-radius:10px; font:600 14px "Segoe UI"; min-width:124px }
+#language,#setupLanguage,#closeMode { padding:9px 12px; border-radius:10px; font:600 14px "Segoe UI"; min-width:124px }
 select,select::picker(select) { appearance:base-select }
 select { cursor:pointer; border:1px solid #ffffff21; background:#222a38; gap:14px; align-items:center; transition:background .18s,border-color .18s }
 select:hover,select:open { background:#303a4c; border-color:#ffffff44 }
@@ -202,7 +202,28 @@ select option:hover,select option:focus-visible { background:#ffffff14; outline:
 .scan-actions button { height:auto; min-height:64px; padding:10px 18px; gap:16px; text-align:left; justify-content:start; background:#ffffff09 }
 .scan-actions button:hover { background:#ffffff14 }
 .scan-actions i { color:var(--lime) }
-#welcome { width:min(580px,90vw); max-height:89vh; padding:26px 30px; background:#161c27; border-radius:22px }
+#welcome,#leave { width:min(580px,90vw); max-height:89vh; padding:26px 30px; background:#161c27; border-radius:24px; box-shadow:0 32px 110px #000a }
+#welcome:has(#setupIntro:not([hidden])) { background:radial-gradient(ellipse at 50% 0%,#553549,transparent 60%),#151b26 }
+#setupIntro { text-align:center }
+#setupIntro>svg { width:76px; height:68px; margin:10px auto 22px; color:#ffd7d1; filter:drop-shadow(0 6px 22px #fb829666) }
+#welcome #introTitle { font-size:30px; letter-spacing:-1px; line-height:1.2 }
+#welcome h2:focus { outline:none }
+#welcome #setupIntro p { max-width:420px; margin:0 auto 24px; text-wrap:balance }
+#welcome #setupIntro label { max-width:340px; margin:auto }
+#welcome #setupStart { width:min(340px,100%); height:46px; margin-top:20px; background:#ffd7d1; color:#27171f }
+#welcome section,#leave[open] { animation:enter .2s ease-out }
+#leave { width:min(458px,90vw); padding:26px; background:radial-gradient(ellipse at 0 0,#253042,transparent 70%),#151b26 }
+#leave button { margin:0 }
+#leave h2 { font-size:24px; letter-spacing:-.6px }
+#leave .leave-option { display:grid; grid-template-columns:42px 1fr 20px; gap:14px; height:auto; text-align:left; padding:16px; width:100%; margin-bottom:10px; border-radius:16px; background:#ffffff06 }
+#leave .leave-option:is(:hover,:focus-visible) { transform:none; background:color-mix(in srgb,var(--lime) 7%,transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lime) 55%,transparent); outline:none }
+.leave-option i:first-child { display:grid; place-items:center; width:42px; height:42px; border-radius:14px; color:var(--lime); background:color-mix(in srgb,var(--lime) 11%,transparent) }
+.leave-option[value=exit] i:first-child { color:#ffb8c1; background:#ff8c9b19 }
+.leave-option i:last-child { color:#98a6b8 }
+.leave-option small { display:block; margin-top:4px; color:#b6c2d3; font:400 14px/1.4 "Segoe UI" }
+.leave-bottom { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:20px }
+.leave-bottom label { background:none; box-shadow:none; padding:0; width:auto; cursor:pointer; font-size:14px }
+#rememberClose { width:17px; height:17px; padding:0; margin:0; accent-color:var(--lime); cursor:pointer }
 #welcome[open] { animation:enter .23s ease-out }
 .setup-heading { display:flex; align-items:center; justify-content:space-between; color:#acb8c9; font-size:14px }
 .setup-heading strong { font-size:16px; color:var(--lime) }
@@ -216,7 +237,7 @@ select option:hover,select option:focus-visible { background:#ffffff14; outline:
 .setup-modes input { grid-column:2; grid-row:1; width:17px; height:17px; padding:0; margin:0; accent-color:var(--lime) }
 #welcome .scan-buttons { flex-wrap:wrap; gap:8px }
 #welcome button { margin:0; padding:0 15px; font-size:15px }
-#welcome #setupBack { margin-right:auto; background:none; box-shadow:none; color:#bdc7d7 }
+#welcome :is(#introBack,#setupBack) { margin-right:auto; background:none; box-shadow:none; color:#bdc7d7 }
 #welcome button[value=quick],#welcome #setupNext { background:var(--lime); color:#101620 }
 #scanner { width:min(680px,90vw); max-height:86vh; background:#161c27; border-radius:22px }
 #scanner[open] { display:flex; flex-direction:column; animation:enter .22s ease-out }

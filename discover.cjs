@@ -5,6 +5,7 @@ const {randomUUID} = require('node:crypto')
 const {matchGame} = require('./discord.cjs')
 const system = path.join(process.env.SystemRoot, 'System32')
 const known = [
+  ['SilverPalaceClient.exe','Silver Palace'],
   ['ZenlessZoneZero.exe','Zenless Zone Zero','Zenless.jpg','Zenless.png','nap_global'],
   ['AzurPromiliaJP.exe','Azur Promilia','Azur.jpg'],
   ['AzurPromilia.exe','Azur Promilia','Azur.jpg'],
@@ -142,6 +143,15 @@ async function folders(roots,detectEngine=false,options={}) {
   }
   return found
 }
+async function silverFolders() {
+  const binding = await read(path.join(process.env.APPDATA,'SilverPalaceLauncherGlobal','game_install_binding.conf.dat'))
+  // The launcher appends a checksum after the JSON line.
+  try {
+    const rows = JSON.parse(binding.split(/\r?\n/,1)[0])
+    return rows.map(row=>row.SilverPalacerPath || row.SilverPalacePath)
+      .filter(dir=>typeof dir==='string' && /^[a-z]:[\\/]/i.test(dir))
+  } catch { return [] }
+}
 async function locations() {
   const [steamPath,hoyo] = await Promise.all([
     registry('HKCU\\Software\\Valve\\Steam','/v','SteamPath'),
@@ -149,10 +159,12 @@ async function locations() {
   ])
   const roots = [...hoyo]
   for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)) {
-    roots.push(path.join(base,'HoYoPlay','games'),path.join(base,'YostarGames'))
+    roots.push(path.join(base,'HoYoPlay','games'),path.join(base,'YostarGames'),
+      path.join(base,'SilverPalaceLauncherGlobal','Silver Palace'))
   }
   const drive = path.parse(process.env.SystemRoot).root
   roots.push(path.join(drive,'Games'),path.join(drive,'YostarGames'))
+  roots.push(...await silverFolders())
   return {roots,steamRoot:steamPath[0] || path.join(process.env['ProgramFiles(x86)'] || process.env.ProgramFiles,'Steam'),
     epicRoot:path.join(process.env.ProgramData,'Epic','EpicGamesLauncher','Data','Manifests')}
 }

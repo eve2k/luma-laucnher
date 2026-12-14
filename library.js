@@ -1,5 +1,7 @@
 const $ = selector => document.querySelector(selector)
 const icons = {
+  tray:'M5 3h14l3 12v5H2v-5zm-3 12h6l2 2h4l2-2h6M12 6v7m-3-3 3 3 3-3',
+  power:'M12 2v10M6 5a9 9 0 1 0 12 0',
   speaker:'M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
   cross:'M6 6l12 12M18 6 6 18',
   info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.1',
@@ -581,6 +583,7 @@ async function configure(key,value) {
   document.body.classList.toggle('still',!motion())
   for (const box of document.querySelectorAll('#preferences input[role=switch]')) box.checked = options[box.id]
   $('#version').textContent = `Luma ${options.version}`
+  $('#closeMode').value = options.closeMode
   if (!options.sound) silence()
   if (previousLanguage !== options.language) {
     localize()
@@ -588,6 +591,7 @@ async function configure(key,value) {
   } else if (selected) select(selected,false)
 }
 $('#language').onchange = e => configure('language',e.target.value)
+$('#closeMode').onchange = e => configure('closeMode',e.target.value)
 for (const button of document.querySelectorAll('[data-panel]')) {
   button.onclick = () => {
     cue('select')
@@ -781,7 +785,13 @@ function controller() {
   const keys = pad.buttons.map(b=>b.pressed)
   const pressed = index => keys[index] && !previous[index]
   if (document.hasFocus()) {
-    if (pressed(1)) {
+    if ($('#leave').open) {
+      const choices = [...document.querySelectorAll('#leave .leave-option,#rememberClose,#leave .leave-bottom button')]
+      const step = pressed(12) ? -1 : pressed(13) ? 1 : 0
+      if (step) choices[(choices.indexOf(document.activeElement)+step+choices.length)%choices.length].focus()
+      if (pressed(1)) $('#leave').close('cancel')
+      else if (pressed(0)) document.activeElement.click()
+    } else if (pressed(1)) {
       if ($('dialog[open]')) $('dialog[open]').close()
       else if ($('#menu').matches(':popover-open')) $('#menuBack').hidden ? $('#menu').hidePopover() : $('#menuBack').click()
       else if (overview) changeView(false)
@@ -813,7 +823,17 @@ window.addEventListener('gamepadconnected',()=>{
 window.addEventListener('gamepaddisconnected',()=>{
   if (!Array.from(navigator.getGamepads()).some(Boolean)) padLoop=false
 })
+const leave = $('#leave')
+leave.onclose = ()=>api.closeChoice(leave.returnValue,$('#rememberClose').checked)
 api.onRefresh(data=>{
+  if (data?.askClose) {
+    if (!leave.open) {
+      leave.returnValue = 'cancel'
+      $('#rememberClose').checked = false
+      leave.showModal()
+    }
+    return
+  }
   if (data?.scanProgress) {
     if (scanner.open && scanStep==='busy') {
       $('#scanMessage').textContent = `${t('foldersScanned')} ${data.scanProgress.count}`
@@ -837,22 +857,26 @@ api.onRefresh(data=>{
 })
 const welcome = $('#welcome')
 const setup = $('#welcome form').elements
-function setupPage(library) {
-  $('#setupDisplay').hidden = library
-  $('#setupLibrary').hidden = !library
-  $('#setupStep').textContent = library ? '2 / 2' : '1 / 2'
-  welcome.setAttribute('aria-labelledby',library?'setupScanTitle':'welcomeTitle')
+const setupPages = [$('#setupIntro'),$('#setupDisplay'),$('#setupLibrary')]
+let setupIndex = 0
+function setupPage(index) {
+  setupIndex = index
+  setupPages.forEach((page,i)=>page.hidden = i!==index)
+  $('#setupStep').textContent = `${index+1} / ${setupPages.length}`
+  const heading = setupPages[index].querySelector('h2')
+  welcome.setAttribute('aria-labelledby',heading.id)
   welcome.scrollTop = 0
-  if (library) $('#welcome button[value=quick]').focus()
-  else $('#setupLanguage').focus()
+  heading.focus()
 }
 $('#setupLanguage').onchange = e=>configure('language',e.target.value)
-$('#setupNext').onclick = ()=>setupPage(true)
-$('#setupBack').onclick = ()=>setupPage(false)
+$('#setupStart').onclick = ()=>setupPage(1)
+$('#introBack').onclick = ()=>setupPage(0)
+$('#setupNext').onclick = ()=>setupPage(2)
+$('#setupBack').onclick = ()=>setupPage(1)
 welcome.oncancel = e=>{
-  if (!$('#setupLibrary').hidden) {
+  if (setupIndex) {
     e.preventDefault()
-    setupPage(false)
+    setupPage(setupIndex-1)
   }
 }
 welcome.onclose = async ()=>{

@@ -22,6 +22,12 @@ app.once('browser-window-created',(_,win)=>{
     try {
       const result = await page.executeJavaScript(`(async()=>{
         if (!welcome.open) await new Promise(resolve=>welcome.addEventListener('toggle',resolve,{once:true}))
+        if (!$('#setupIntro').checkVisibility()) throw Error('Welcome page missing')
+        $('#setupStart').click()
+        $('#setupNext').click()
+        if (!$('#setupLibrary').checkVisibility()) throw Error('Scan choices missing')
+        $('#setupBack').click()
+        if (document.activeElement!==$('#welcomeTitle')) throw Error('Unexpected setup focus')
         const dismissed = new Promise(resolve=>welcome.addEventListener('close',resolve,{once:true}))
         welcome.close('later')
         await dismissed
@@ -61,14 +67,32 @@ app.once('browser-window-created',(_,win)=>{
       await page.executeJavaScript('api.updates()')
       global.fetch = fetch
       assert.equal(url,'https://github.com/eve2k/luma-laucnher/releases/download/v99.1.10/Luma-Setup-99.1.10-x64.exe')
+      win.close()
+      await page.executeJavaScript(`(async()=>{
+        if (!leave.open) await new Promise(resolve=>leave.addEventListener('toggle',resolve,{once:true}))
+        $('#rememberClose').click()
+        const dismissed = new Promise(resolve=>leave.addEventListener('close',resolve,{once:true}))
+        $('#leave .dismiss').click()
+        await dismissed
+      })()`)
+      assert.equal(await page.executeJavaScript('api.settings().then(s=>s.closeMode)'),'ask')
       const closed = once(win,'closed')
       win.close()
+      await page.executeJavaScript(`(async()=>{
+        if (!leave.open) await new Promise(resolve=>leave.addEventListener('toggle',resolve,{once:true}))
+        $('#rememberClose').click()
+        $('#leave button[value=tray]').click()
+      })()`)
       await closed
       const created = once(app,'browser-window-created')
       app.emit('second-instance')
       const [,restored] = await created
       await once(restored.webContents,'did-finish-load')
       assert.equal(await restored.webContents.executeJavaScript('api.settings().then(s=>s.welcome)'),false)
+      assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'settings.json'))).closeMode,'tray')
+      const hiddenAgain = once(restored,'closed')
+      restored.close()
+      await hiddenAgain
       console.log('Update download, tray and restore passed')
       app.quit()
     } catch (error) { fail(error) }
