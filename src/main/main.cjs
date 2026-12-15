@@ -15,10 +15,13 @@ const {uninstallPlan} = require('./services/uninstall.cjs')
 const {pathToFileURL,fileURLToPath} = require('node:url')
 const settings = path.join(app.getPath('userData'),'settings.json')
 const store = path.join(app.getPath('userData'), 'games.json')
+const customArt = pathToFileURL(path.join(app.getPath('userData'),'art','custom')).href+'/'
 const firstLaunch = !fs.existsSync(settings) && !fs.existsSync(store)
 const prefs = {language:'vi',roots:[],ignored:[],sound:false,navSounds:true,actionSounds:true,noticeSounds:true,
-  motion:true,logos:true,auto:!firstLaunch,welcome:firstLaunch,
+  motion:true,auto:!firstLaunch,welcome:firstLaunch,
   ...(fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings,'utf8')) : {})}
+// The old switch included custom logos and defaulted to true. Scanned logos are opt-in.
+prefs.scannedLogos ??= false
 prefs.liveDiscovery ??= prefs.auto
 if (!['tray','exit'].includes(prefs.closeMode)) prefs.closeMode = 'ask'
 delete prefs.volume
@@ -76,6 +79,7 @@ function restoreGame(record) {
 function list() {
   return games.map(game => ({
     ...game, ...launchInfo(game), badge:game.badge || game.localIcon, installed:fs.existsSync(game.file),
+    customLogo:!!game.logo?.startsWith(customArt),
     playing:session?.game.id === game.id,
     started:session?.game.id === game.id ? session.started : 0,
     playMs:session?.game.id === game.id ? session.base : game.playMs
@@ -162,7 +166,7 @@ ipcMain.handle('settings',(_,name,value)=>{
   }
   if (name==='welcome' && prefs.welcome) {
     prefs.welcome = false
-    for (const key of ['motion','logos','sound','auto','liveDiscovery']) {
+    for (const key of ['motion','scannedLogos','sound','auto','liveDiscovery']) {
       if (typeof value?.[key]==='boolean') prefs[key] = value[key]
     }
     savePrefs()
@@ -174,7 +178,7 @@ ipcMain.handle('settings',(_,name,value)=>{
     savePrefs()
   }
   if (typeof value === 'boolean') {
-    if (['motion','logos','sound','navSounds','actionSounds','noticeSounds','auto','liveDiscovery'].includes(name)) {
+    if (['motion','scannedLogos','sound','navSounds','actionSounds','noticeSounds','auto','liveDiscovery'].includes(name)) {
       prefs[name] = value
       savePrefs()
       if (name==='liveDiscovery') startDiscovery()
@@ -182,7 +186,7 @@ ipcMain.handle('settings',(_,name,value)=>{
     if (name === 'startup' && app.isPackaged) app.setLoginItemSettings({openAtLogin:value})
     if (name === 'fullscreen') win.setFullScreen(value)
   }
-  return {language:prefs.language,motion:prefs.motion,logos:prefs.logos,sound:prefs.sound,auto:prefs.auto,welcome:prefs.welcome,
+  return {language:prefs.language,motion:prefs.motion,scannedLogos:prefs.scannedLogos,sound:prefs.sound,auto:prefs.auto,welcome:prefs.welcome,
     version:app.getVersion(),closeMode:prefs.closeMode,navSounds:prefs.navSounds,actionSounds:prefs.actionSounds,noticeSounds:prefs.noticeSounds,
     liveDiscovery:prefs.liveDiscovery,fullscreen:win.isFullScreen(),startup:app.getLoginItemSettings().openAtLogin}
 })
@@ -467,6 +471,7 @@ const updater = require('./services/updater.cjs')({
 ipcMain.handle('project',()=>shell.openExternal('https://github.com/eve2k/luma-laucnher'))
 ipcMain.handle('updates',(event,action='check')=>{
   if (win.isDestroyed() || event.sender!==win.webContents || event.senderFrame!==win.webContents.mainFrame) return
+  if (!['status','check','download','cancel','install'].includes(action)) return
   return updater(action)
 })
 async function autoCheck() {
@@ -564,6 +569,7 @@ else {
     games = games.map(restoreGame)
     await migrateImages()
     showLibrary()
+    if (app.isPackaged && process.argv.includes('--updated')) updater('cleanup')
     setInterval(autoCheck,6*3600000).unref()
     resumeLastGame().catch(()=>{}).then(()=>{
       if (prefs.welcome) return

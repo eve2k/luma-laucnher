@@ -133,7 +133,7 @@ function select(id, scroll = true) {
   }
   $('#status').hidden = $('#actions').hidden = !game
   const logo = $('#logo')
-  const source = options.logos && game?.logo
+  const source = (options.scannedLogos || game?.customLogo) && game?.logo
   if (!source || logo.getAttribute('src') !== source) {
     logo.hidden = true
     $('h1').hidden = false
@@ -180,7 +180,7 @@ function select(id, scroll = true) {
 
 function fitLogo() {
   const logo = $('#logo')
-  if (!logo.naturalWidth || !options.logos) return
+  if (!logo.naturalWidth || !logo.hasAttribute('src')) return
   // Cap at one physical screen pixel per source pixel, including on HiDPI displays.
   logo.style.maxWidth = `${Math.floor(logo.naturalWidth / devicePixelRatio)}px`
   logo.hidden = false

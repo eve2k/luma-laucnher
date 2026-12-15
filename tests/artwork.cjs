@@ -50,7 +50,24 @@ module.exports = async (page,profile,root)=>{
     const count = requests.length
     await page.executeJavaScript(`api.game('art','${online.id}')`)
     assert.equal(requests.length,count)
-    console.log('Local priority, dynamic download and profile cache passed')
+    const displayed = await page.executeJavaScript(`(async()=>{
+      await refresh()
+      select('${online.id}',false)
+      const img = $('#logo'), title = $('h1')
+      const byDefault = !options.scannedLogos && img.hidden && !title.hidden
+      await configure('scannedLogos',true)
+      await img.decode()
+      const detected = !img.hidden && title.hidden
+      await configure('scannedLogos',false)
+      const disabled = img.hidden && !title.hidden
+      await api.game('logo','${online.id}',new Uint8Array(${JSON.stringify([...png])}))
+      await refresh()
+      await img.decode()
+      return {byDefault,detected,disabled,custom:!img.hidden && title.hidden && img.src.includes('/art/custom/')}
+    })()`)
+    assert.deepEqual(displayed,{byDefault:true,detected:true,disabled:true,custom:true})
+    assert(fs.existsSync(fileURLToPath(online.logo)))
+    console.log('Artwork cache, text titles, detected and custom logo priority passed')
   } finally {
     global.fetch = fetch
     dialog.showOpenDialog = choose

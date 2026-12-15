@@ -45,18 +45,21 @@ jobs:
           $setup = Get-Item dist/Luma-Setup-*-x64.exe
           $target = Join-Path $env:RUNNER_TEMP LumaTest
           $process = Start-Process $setup.FullName -ArgumentList "/S /D=$target" -PassThru -Wait
-          if ($process.ExitCode -or !(Test-Path "$target\Luma.exe")) { throw 'Installation failed' }
+          if ($process.ExitCode -or !(Test-Path "$target\Luma.exe")) { throw "Installation failed: $($process.ExitCode), $target" }
           $profileDir = Join-Path $env:APPDATA Luma
           New-Item -ItemType Directory -Force $profileDir | Out-Null
           $library = Join-Path $profileDir games.json
           '[]' | Set-Content $library
-          $upgrade = Start-Process $setup.FullName -ArgumentList '/S','--updated' -PassThru -Wait
+          $upgrade = Start-Process $setup.FullName -ArgumentList "/S --updated /D=$target" -PassThru -Wait
           if ($upgrade.ExitCode -or !(Test-Path "$target\Luma.exe") -or (Get-Content $library) -ne '[]') {
-            throw 'In-place update failed or changed the library'
+            throw "In-place update failed or changed the library: $($upgrade.ExitCode), $target"
           }
           $remove = Get-Item "$target\Uninstall Luma.exe"
           $process = Start-Process $remove.FullName -ArgumentList '/S' -PassThru -Wait
-          if ($process.ExitCode -or (Test-Path "$target\Luma.exe")) { throw 'Uninstall failed' }
+          # NSIS may hand removal off to a temporary copy of the uninstaller.
+          $deadline = (Get-Date).AddSeconds(15)
+          while ((Test-Path "$target\Luma.exe") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+          if ($process.ExitCode -or (Test-Path "$target\Luma.exe")) { throw "Uninstall failed: $($process.ExitCode), $target" }
           if (!(Test-Path $library) -or (Get-Content $library) -ne '[]') { throw 'Silent uninstall changed the library' }
           $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLower()
           "$hash  $($setup.Name)" | Set-Content "$($setup.FullName).sha256" -Encoding ascii

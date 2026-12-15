@@ -35,26 +35,36 @@ module.exports = async (page,profile,root)=>{
     })()`)
     assert.equal((await downloading).phase,'available')
     assert(!fs.existsSync(file+'.part'))
+    payload = new ReadableStream({start(controller){controller.error(Error('Connection lost'))}})
+    assert.equal((await js(`$('#updateAction').onclick()`)).phase,'downloadError')
+    assert(!fs.existsSync(file+'.part'))
     payload = data
     assert.equal((await js(`$('#updateAction').onclick()`)).phase,'ready')
     assert.equal(await js(`$('#updateAction').textContent`),'Install and restart')
     assert.deepEqual(fs.readFileSync(file),data)
     let playing = true, installed
-    const update = require(path.join(root,'src/main/services/updater.cjs'))({
-      current:'0.1.5',profile,send:()=>{},busy:()=>playing,restart:value=>{installed=value}
-    })
+    const createUpdater = require(path.join(root,'src/main/services/updater.cjs'))
+    const settings = {current:'0.1.6',profile,send:()=>{},busy:()=>playing,restart:value=>{installed=value}}
+    const update = createUpdater(settings)
     assert.equal((await update('check')).phase,'ready')
     assert.equal((await update('install')).phase,'busy')
     assert(!installed)
     playing = false
     await update('install')
     assert.equal(installed,file)
+    assert(fs.existsSync(file))
+    const afterRestart = createUpdater({...settings,current:'99.1.10'})
+    const other = path.join(profile,'updates','unrelated.txt')
+    fs.writeFileSync(other,'keep')
+    await afterRestart('cleanup')
+    assert(!fs.existsSync(file))
+    assert.equal(fs.readFileSync(other,'utf8'),'keep')
     fs.writeFileSync(file,Buffer.alloc(data.length))
     assert.equal((await js(`$('#updateAction').onclick()`)).phase,'invalid')
     await js('updateDialog.close()')
     release.prerelease = true
     assert.equal((await update('check')).phase,'current')
     assert(!fs.existsSync(file))
-    console.log('Update dialog, checksum, cached restart and game guard passed')
+    console.log('Update UI, cancellation, retry, integrity, game guard and restart cleanup passed')
   } finally { global.fetch = original }
 }

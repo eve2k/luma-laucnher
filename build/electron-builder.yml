@@ -1,4 +1,6 @@
 appId: io.github.eve2k.luma
+electronLanguages: [en-US, vi]
+compression: maximum
 files:
   - src/**/*
   - assets/sounds/**/*
@@ -7,6 +9,8 @@ win:
   icon: assets/branding/icon.ico
   target: nsis
 nsis:
+  # Luma downloads a complete installer; use solid compression instead of a block map.
+  differentialPackage: false
   include: build/installer.nsh
   artifactName: Luma-Setup-${version}-x64.exe
   oneClick: false

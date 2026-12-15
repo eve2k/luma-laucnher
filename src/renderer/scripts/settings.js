@@ -66,7 +66,7 @@ welcome.oncancel = e=>{
 welcome.onclose = async ()=>{
   const action = welcome.returnValue
   await configure('welcome',{
-    motion:setup.mode.value==='standard',sound:setup.sound.checked,logos:setup.logos.checked,
+    motion:setup.mode.value==='standard',sound:setup.sound.checked,scannedLogos:setup.scannedLogos.checked,
     auto:setup.auto.checked,liveDiscovery:setup.liveDiscovery.checked
   })
   if (action==='quick' || action==='options') {

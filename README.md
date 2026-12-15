@@ -14,6 +14,8 @@ Game detection uses launcher manifests, local engine files and a cached copy of 
 
 ### Game artwork
 
+Starting with 0.1.6, Luma displays game titles by default, including when upgrading from 0.1.5. Logos you choose yourself still take priority. Enable **Settings → Display → Show detected logos** to use automatically discovered logos. Changing this setting does not delete cached images.
+
 Luma ships without game artwork. Your own images take priority. For games in your library, Luma checks the game folder and its `artwork/` subfolder for `cover`, `hero` or `background`, and `logo` images. It also checks local launcher caches. Missing artwork can be retrieved by game ID or title from HoYoPlay, Yostar and Steam, with Discord or the executable icon as fallbacks. If no image is available, Luma draws a colored background.
 
 Images are cached per Windows user under `%APPDATA%\Luma\art`. Optional: set `STEAMGRIDDB_API_KEY` in your Windows user environment and restart Luma to enable an additional title lookup when other sources have no artwork.
@@ -49,7 +51,7 @@ npm run build
 
 `npm run preview:update` opens the real update dialog using a simulated next version and a temporary profile. Use `npm run preview:update -- --en` for English. The download uses locally generated test bytes. Install closes the preview without running an installer.
 
-The build produces an NSIS installer in `dist/`. GitHub Actions tests the UI, builds the installer and checks installation and removal on pull requests and pushes to `main`. To publish a release, push a tag matching `package.json`, e.g. `v0.1.0`. Releases include the installer and SHA-256 checksum.
+The build produces a compressed NSIS installer in `dist/` with English and Vietnamese Electron locales. Updates download the full installer. Starting with 0.1.6, Luma removes the cached installer when relaunched by the updater. GitHub Actions tests the UI, builds the installer and checks installation, in-place updates and removal on pull requests and pushes to `main`. To publish a release, push a tag matching `package.json`, e.g. `v0.1.0`. Releases include the installer and SHA-256 checksum.
 
 ## Audio credits
 

@@ -43,7 +43,7 @@ api.translations().then(async messages=>{
   if (options.welcome) {
     $('#setupLanguage').value = options.language
     setup.mode.value = options.motion ? 'standard' : 'light'
-    for (const key of ['sound','logos','auto','liveDiscovery']) setup[key].checked = options[key]
+    for (const key of ['sound','scannedLogos','auto','liveDiscovery']) setup[key].checked = options[key]
     welcome.showModal()
   }
 })

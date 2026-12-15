@@ -5,6 +5,7 @@ const {pipeline} = require('node:stream/promises')
 const {Readable} = require('node:stream')
 const {spawn} = require('node:child_process')
 const {once} = require('node:events')
+const {setTimeout:delay} = require('node:timers/promises')
 const repo = 'eve2k/luma-laucnher'
 
 async function latest(current) {
@@ -49,6 +50,17 @@ module.exports = function updater({current,profile,send,busy,restart}) {
   const file = path.join(dir,'Luma-Setup.exe')
   const temp = file+'.part'
   let release, controller, pending
+  let cleanup
+  // NSIS may still hold the running installer open when it relaunches Luma.
+  async function removeInstaller() {
+    for (let attempt=0;attempt<10;attempt++) {
+      try { return await fs.promises.unlink(file) }
+      catch (error) {
+        if (!['EPERM','EBUSY','EACCES'].includes(error.code)) return
+        await delay(500)
+      }
+    }
+  }
   let state = {phase:'idle'}
   function set(phase,received=0) {
     state = {phase,version:release?.version,size:release?.size,received}
@@ -58,6 +70,7 @@ module.exports = function updater({current,profile,send,busy,restart}) {
   async function check() {
     release = null
     set('checking')
+    await cleanup
     release = await latest(current)
     await fs.promises.rm(temp,{force:true}).catch(()=>{})
     if (release && await verified(file,release)) return set('ready')
@@ -111,6 +124,7 @@ module.exports = function updater({current,profile,send,busy,restart}) {
     return state
   }
   return action=>{
+    if (action==='cleanup' && state.phase==='idle') return cleanup ??= removeInstaller()
     if (action==='cancel' && state.phase==='downloading') controller.abort()
     if (action==='status' || action==='cancel') return state
     if (!pending) pending = run(action)
