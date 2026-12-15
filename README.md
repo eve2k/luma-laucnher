@@ -51,7 +51,7 @@ npm run build
 
 `npm run preview:update` opens the real update dialog using a simulated next version and a temporary profile. Use `npm run preview:update -- --en` for English. The download uses locally generated test bytes. Install closes the preview without running an installer.
 
-The build produces a compressed NSIS installer in `dist/` with English and Vietnamese Electron locales. Updates download the full installer. Starting with 0.1.6, Luma removes the cached installer when relaunched by the updater. GitHub Actions tests the UI, builds the installer and checks installation, in-place updates and removal on pull requests and pushes to `main`. To publish a release, push a tag matching `package.json`, e.g. `v0.1.0`. Releases include the installer and SHA-256 checksum.
+The build produces a compressed NSIS installer in `dist/` with English and Vietnamese Electron locales. Updates download the full installer. Starting with 0.1.6, Luma removes the cached installer when relaunched by the updater. GitHub Actions tests the UI, builds the installer and checks installation, in-place updates and removal on pull requests and pushes to `main` or `release-*`. To publish a release, push a tag matching `package.json`, e.g. `v0.1.0`. Releases include the installer and SHA-256 checksum.
 
 ## Audio credits
 

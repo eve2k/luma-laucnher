@@ -2,7 +2,7 @@ name: Windows installer
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release-*']
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -50,7 +50,7 @@ jobs:
           New-Item -ItemType Directory -Force $profileDir | Out-Null
           $library = Join-Path $profileDir games.json
           '[]' | Set-Content $library
-          $upgrade = Start-Process $setup.FullName -ArgumentList "/S --updated /D=$target" -PassThru -Wait
+          $upgrade = Start-Process $setup.FullName -ArgumentList '/S','--updated' -PassThru -Wait
           if ($upgrade.ExitCode -or !(Test-Path "$target\Luma.exe") -or (Get-Content $library) -ne '[]') {
             throw "In-place update failed or changed the library: $($upgrade.ExitCode), $target"
           }
